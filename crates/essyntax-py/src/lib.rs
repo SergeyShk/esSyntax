@@ -397,11 +397,12 @@ struct Parser {
     key: Option<FileKey>,
     /// The relations of the model as Python strings: the relation of a word is not made anew
     relations: Vec<Py<PyString>>,
-    /// The anySeg segmenter of parse_text: made on the first call without an own one
-    segmenter: OnceLock<Py<PyAny>>,
-    /// The esMorph analyzer of parse_text: made on the first call without an own one
-    analyzer: OnceLock<Py<PyAny>>,
 }
+
+/// The anySeg segmenter of parse_text without an own one, shared by all parsers of the process
+static SEGMENTER: OnceLock<Py<PyAny>> = OnceLock::new();
+/// The esMorph analyzer of parse_text without an own one, shared by all parsers of the process
+static ANALYZER: OnceLock<Py<PyAny>> = OnceLock::new();
 
 /// The object of `cell` or, the first time, the one `make` gives; it is made outside the cell, as
 /// making runs Python code
@@ -417,19 +418,21 @@ fn kept<'py>(
     Ok(cell.get_or_init(|| value.unbind()).bind(py).clone())
 }
 
+/// The default segmenter of parse_text
+fn default_segmenter(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    kept(py, &SEGMENTER, || {
+        py.import("anyseg")?.getattr("Segmenter")?.call1(("es",))
+    })
+}
+
+/// The default analyzer of parse_text
+fn default_analyzer(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
+    kept(py, &ANALYZER, || {
+        py.import("esmorph")?.getattr("Analyzer")?.call0()
+    })
+}
+
 impl Parser {
-    fn segmenter<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        kept(py, &self.segmenter, || {
-            py.import("anyseg")?.getattr("Segmenter")?.call1(("es",))
-        })
-    }
-
-    fn analyzer<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
-        kept(py, &self.analyzer, || {
-            py.import("esmorph")?.getattr("Analyzer")?.call0()
-        })
-    }
-
     /// The relations of a sentence for Python: the head and the relation, with `probs` also their
     /// probabilities
     fn named<'py>(
@@ -478,8 +481,6 @@ impl Parser {
             path,
             key,
             relations,
-            segmenter: OnceLock::new(),
-            analyzer: OnceLock::new(),
         })
     }
 
@@ -809,9 +810,9 @@ impl Parser {
     ///     `de`, `el`), esMorph gives the words their lemma, part of speech and features in
     ///     context and splits into words the tokens the segmenter leaves whole (`pónganselo` -
     ///     `pongan`, `se`, `lo`), then every word gets its head and relation (annotate); the
-    ///     document keeps the multiword tokens. The default segmenter and analyzer are made on
-    ///     the first call without an own one and used again; own ones - for example, with own
-    ///     abbreviations or words - are given in the arguments
+    ///     document keeps the multiword tokens. The default segmenter and analyzer are made once
+    ///     per process, on the first call without own ones, and shared by all parsers; own ones -
+    ///     for example, with own abbreviations or words - are given in the arguments
     ///
     /// Arguments:
     ///     text (str): The text
@@ -865,11 +866,11 @@ impl Parser {
         }
         let segmenter = match segmenter {
             Some(segmenter) => segmenter,
-            None => self.segmenter(py)?,
+            None => default_segmenter(py)?,
         };
         let analyzer = match analyzer {
             Some(analyzer) => analyzer,
-            None => self.analyzer(py)?,
+            None => default_analyzer(py)?,
         };
         let document = segmenter.call_method1(intern!(py, "segment"), (text,))?;
         if !is_document(&document)? {

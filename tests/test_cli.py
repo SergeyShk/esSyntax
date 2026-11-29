@@ -140,6 +140,27 @@ def test_text_in_pieces(parser):
     assert stdout.getvalue().decode() == parser.parse_text(TEXT).to_conllu()
 
 
+def test_pieces_like_esmorph(tmp_path):
+    # A paragraph without blank lines longer than 256 KiB comes in pieces: the spaces between them
+    # are as in the whole text, and a sentence longer than 256 KiB is cut as by esmorph
+    lines, words, clitics = (
+        tmp_path / "lines.txt",
+        tmp_path / "words.txt",
+        tmp_path / "clitics.txt",
+    )
+    lines.write_text("  El niño lee un libro.\n" * 11000, encoding="utf-8")
+    # A piece ends with a multiword token
+    clitics.write_text("El niño quiere dármelo\n" * 11000, encoding="utf-8")
+    # The reads of 64 KiB end in the middle of a letter
+    words.write_text("la " + "el niño sueña " * 18751 + "\n", encoding="utf-8")
+    for path in (lines, words, clitics):
+        code, out, err = call(str(path))
+        assert (code, err) == (0, "")
+        assert without_syntax(out.splitlines()) == without_syntax(
+            esmorph_conllu(path).splitlines()
+        )
+
+
 def test_long_line(parser):
     # A line longer than a chunk of reading is given in parts at the bounds of characters
     text = "El niño y la niña duermen. " * 6000 + "\n"

@@ -4,7 +4,7 @@ Bug reports, ideas and pull requests are welcome, in English or Spanish.
 
 ## Reporting a bug or proposing an idea
 
-Open an [issue](https://github.com/SergeyShk/esSyntax/issues/new/choose) using a template. A bug report needs the sentences or the code that reproduce it, the expected and actual result, and the versions of esSyntax, Python and the OS. An idea needs the task you are solving and why the current features are not enough.
+Open an [issue](https://github.com/SergeyShk/esSyntax/issues/new/choose) using a template. A bug report needs the sentences or the code that reproduce it, the expected and actual result, the output of `essyntax -V` (the versions of esSyntax, anySeg and esMorph) and the versions of Python and the OS. An idea needs the task you are solving and why the current features are not enough.
 
 ## Development environment
 
@@ -52,7 +52,7 @@ The pull request description answers two questions: what was done and why. If it
 - `python/essyntax/` - the Python package over the module and the `essyntax` command.
 - `tests/` - tests of the Python package; `tests/test_docs.py` keeps the two documentation languages in sync.
 - `docs/` - MkDocs (Material) documentation, `mkdocs.yml` - navigation and its Spanish translation.
-- `scripts/` - `export_ud.py` downloads the UD treebanks and `train.py` trains the model, `smoke.py` checks the installed package before publishing, `notices.py` writes the licenses of the crates of the module. The versions of the packages of a script with dependencies are pinned next to it, in `*.py.lock`.
+- `scripts/` - `export_ud.py` downloads the UD treebanks and `train.py` trains the model, `compare.py` compares the parser with its analogues, `figures.py` draws the figures of the documentation from the model of the package (`docs/img`), `smoke.py` checks the installed package before publishing, `notices.py` writes the licenses of the crates of the module. The versions of the packages of a script with dependencies are pinned next to it, in `*.py.lock`.
 - `.github/workflows/` - CI (`ci.yml`), publishing (`publish.yml`), documentation (`docs.yml`: the site is published on a release tag).
 
 The sdist is made of the files tracked by git (`sdist-generator = "git"`), so that `maturin build --locked` works on it with all the members of the workspace in place. It can only be made inside a git checkout: `uv build` and `python -m build` fail on an unpacked source archive, while `pip install` and `maturin build` of the sdist work anywhere.

@@ -165,10 +165,12 @@ class Input:
 
     Description:
         The bytes are read in chunks and given as whole lines, and a line longer than a chunk in
-        parts at the bounds of characters. Wrong bytes of UTF-8 and NUL before the first line of
-        UTF-8 with non-ASCII characters mean another encoding of the file (Latin-1, UTF-16), after
-        it a damaged line: its wrong bytes are replaced with U+FFFD. Before every read that may
-        wait for input waiting is called: the result of what is parsed reaches the reader
+        parts at the bounds of characters; a read gives as many bytes as asked, as the file
+        itself would, unless a chunk comes short (a pipe, a terminal): then what has come. Wrong
+        bytes of UTF-8 and NUL before the first line of UTF-8 with non-ASCII characters mean
+        another encoding of the file (Latin-1, UTF-16), after it a damaged line: its wrong bytes
+        are replaced with U+FFFD. Before every read that may wait for input waiting is called:
+        the result of what is parsed reaches the reader
 
     Arguments:
         raw (_Raw): A file open for reading in binary mode without a buffer
@@ -184,6 +186,8 @@ class Input:
         self._utf8 = False
         self._start = True
         self._end = False
+        # The last chunk read was shorter than asked: the next read may wait for input
+        self._short = False
         # The first line whose wrong bytes are replaced with U+FFFD
         self.invalid: int | None = None
 
@@ -201,7 +205,7 @@ class Input:
             EncodingError: If the input is not in UTF-8
             OSError: If the file cannot be read
         """
-        while not self._ready and not self._end:
+        while len(self._ready) < size and not self._end and not (self._ready and self._short):
             self._fill()
         ready, self._ready = self._ready[:size], self._ready[size:]
         return ready
@@ -216,6 +220,7 @@ class Input:
         if self._start and data.startswith((b"\xff\xfe", b"\xfe\xff")):
             raise EncodingError(1)
         self._start = self._start and not data
+        self._short = len(data) < CHUNK
         if not data:
             self._end = True
             chunk, self._rest = self._rest, b""
@@ -229,7 +234,7 @@ class Input:
                     return
                 cut = _boundary(data)
             chunk, self._rest = data[:cut], data[cut:]
-        self._ready = self._check(chunk)
+        self._ready += self._check(chunk)
 
     def _check(self, chunk: bytes) -> bytes:
         if self._utf8 or b"\0" not in chunk:
@@ -300,6 +305,46 @@ class Input:
             yield number, line
         if rest:
             yield number + 1, rest
+
+
+def _spaces_after(conllu: str, spaces: str) -> str:
+    """The CoNLL-U of a piece of a paragraph that goes on in the next piece: its last token gets
+    the spaces after it, which in the whole text are between it and the next token"""
+    if not spaces:
+        return conllu
+    # The spaces between two tokens of a sentence as anySeg writes them
+    pair = anyseg.Document.from_tokens(f"a{spaces}a", [0, len(spaces) + 1], [1, len(spaces) + 2])
+    misc = next(line for line in pair.to_conllu().split("\n") if line[:2] == "1\t").split("\t")[9]
+    if misc == "_":
+        return conllu
+    before, blank, sentence = conllu.rstrip("\n").rpartition("\n\n")
+    lines = sentence.split("\n")
+    word = lines[-1].split("\t", 1)[0]
+    # The spaces after a multiword token are on its range line
+    at = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if line[:1].isdigit() and line.split("\t", 1)[0].endswith(f"-{word}")
+        ),
+        len(lines) - 1,
+    )
+    fields = lines[at].split("\t")
+    fields[9] = misc
+    lines[at] = "\t".join(fields)
+    return before + blank + "\n".join(lines) + "\n\n"
+
+
+def _no_indent(conllu: str) -> str:
+    """The CoNLL-U of a piece that goes on with a paragraph: its first token has no indent"""
+    start = 0
+    while conllu.startswith("#", start):
+        start = conllu.index("\n", start) + 1
+    end = conllu.index("\n", start)
+    fields = conllu[start:end].split("\t")
+    misc = [item for item in fields[9].split("|") if not item.startswith("SpacesBefore=")]
+    fields[9] = "|".join(misc) or "_"
+    return conllu[:start] + "\t".join(fields) + conllu[end:]
 
 
 def _boundary(data: bytes) -> int:
@@ -423,13 +468,18 @@ class Command:
 
         Description:
             A file starts the comment newdoc, a paragraph newpar; the numbers of the sentences go
-            on over all the files, as in the commands anyseg and esmorph
+            on over all the files, as in the commands anyseg and esmorph. A paragraph without
+            blank lines longer than 256 KiB comes in pieces: the spaces between two pieces are
+            written as in the whole text, so a piece that may end such a paragraph is written
+            when the next one comes
 
         Arguments:
             source (Input): The input
         """
         stream = self.segmenter.stream(source)
         newdoc = True
+        # A piece whose paragraph may go on: its CoNLL-U and the spaces after its last token
+        held: tuple[str, str] | None = None
         for segmented in stream:
             if not segmented.sentences:
                 continue
@@ -437,12 +487,24 @@ class Command:
             document = self.analyzer.annotate(segmented)
             self.parser.annotate(document)
             conllu = document.to_conllu().removeprefix("# newdoc\n")
-            if stream.continued:
-                conllu = conllu.removeprefix("# newpar\n")
+            continued = stream.continued
+            if continued:
+                conllu = _no_indent(conllu.removeprefix("# newpar\n"))
             conllu = SENT_ID.sub(self._sent_id, conllu)
             self._sentences += len(document.sentences)
-            self.output.write("# newdoc\n" + conllu if newdoc else conllu)
-            newdoc = False
+            if newdoc:
+                conllu, newdoc = "# newdoc\n" + conllu, False
+            if held is not None:
+                self.output.write(_spaces_after(*held) if continued else held[0])
+            tail = document.text[document.tokens[-1].end :]
+            # A blank line after the last token ends the paragraph
+            if len(LINE_END.findall(tail)) > 1:
+                self.output.write(conllu)
+                held = None
+            else:
+                held = conllu, tail
+        if held is not None:
+            self.output.write(held[0])
 
     def _sent_id(self, match: re.Match[str]) -> str:
         return f"# sent_id = {int(match[1]) + self._sentences}"

@@ -21,8 +21,8 @@ body:
     id: version
     attributes:
       label: esSyntax version
-      description: "`python -c \"import essyntax; print(essyntax.__version__)\"`"
-      placeholder: "0.1.0"
+      description: "The output of `essyntax -V`: the versions of esSyntax, anySeg and esMorph"
+      placeholder: "essyntax 0.1.0 (anyseg 0.5.0, esmorph 0.6.0)"
     validations:
       required: true
   - type: input

@@ -91,6 +91,27 @@ WORDS = 20000
 DROPOUT = 0.33
 WORD_DROPOUT = 0.25
 PAD, UNKNOWN = 0, 1
+# Characters of the form that the core reads as esMorph does (`normalize` of the core)
+INVISIBLE = frozenset(
+    "\u00ad\u034f\ufeff"
+    + "".join(map(chr, [*range(0x200B, 0x2010), *range(0x202A, 0x202F), *range(0x2060, 0x2065)]))
+    + "".join(map(chr, range(0x2066, 0x206A)))
+)
+HYPHENS = frozenset("\u2010\u2011")
+LIGATURES = {
+    "\ufb00": "ff",
+    "\ufb01": "fi",
+    "\ufb02": "fl",
+    "\ufb03": "ffi",
+    "\ufb04": "ffl",
+    "\ufb05": "st",
+    "\ufb06": "st",
+}
+MARKS = {
+    "\u0301": dict(zip("aeiouAEIOU", "áéíóúÁÉÍÓÚ", strict=True)),
+    "\u0303": {"n": "ñ", "N": "Ñ"},
+    "\u0308": {"u": "ü", "U": "Ü"},
+}
 MAGIC = b"ESSYNTAX"
 FORMAT = 1
 
@@ -254,7 +275,9 @@ def load(
 
 def norm(form: str) -> str:
     """
-    Form for the vocabulary of the model: lowercase (as in the core)
+    Form for the vocabulary of the model, as in the core: lowercase, without invisible characters,
+    with the hyphen-minus for a hyphen of Unicode, the letters of a ligature and a combining mark of
+    Spanish joined to its letter
 
     Arguments:
         form (str): Form of a word
@@ -262,7 +285,19 @@ def norm(form: str) -> str:
     Returns:
         str: Normalized form
     """
-    return form.lower()
+    out: list[str] = []
+    for c in form:
+        if c in INVISIBLE:
+            continue
+        if c in HYPHENS:
+            out.append("-")
+        elif c in LIGATURES:
+            out.extend(LIGATURES[c])
+        elif out and out[-1] in MARKS.get(c, {}):
+            out[-1] = MARKS[c][out[-1]]
+        else:
+            out.append(c)
+    return "".join(out).lower()
 
 
 def suffixes(form: str) -> list[str]:
@@ -938,6 +973,8 @@ def main() -> None:
         "torch": metadata.version("torch"),
         "python": platform.python_version(),
         "seed": args.seed,
+        # On CPU a rerun gives the same weights, on MPS and GPU close ones
+        "device": args.device,
         "dev_las": written,
     }
     write(model, vocab, sources, args.output)

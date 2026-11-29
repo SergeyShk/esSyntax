@@ -11,6 +11,7 @@ date-released: 2026-11-23
 repository-code: "https://github.com/SergeyShk/esSyntax"
 url: "https://sergeyshk.github.io/esSyntax/"
 license: MIT
+doi: 10.5281/zenodo.24456955
 keywords:
   - spanish
   - nlp

@@ -22,6 +22,7 @@
   <a href="https://github.com/SergeyShk/esSyntax/actions/workflows/ci.yml"><img src="https://github.com/SergeyShk/esSyntax/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
   <a href="https://github.com/SergeyShk/esSyntax/blob/master/LICENSE.txt"><img src="https://img.shields.io/github/license/sergeyshk/essyntax.svg" alt="Licencia"></a>
+  <a href="https://doi.org/10.5281/zenodo.24456955"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24456955.svg" alt="DOI"></a>
 </p>
 
 ---
@@ -144,3 +145,17 @@ Los informes de errores, las ideas y los pull requests son bienvenidos, en ingl�
 ## Licencia
 
 El código se distribuye bajo la licencia [MIT](https://github.com/SergeyShk/esSyntax/blob/master/LICENSE.txt). El modelo está entrenado con los treebanks [UD Spanish AnCora](https://github.com/UniversalDependencies/UD_Spanish-AnCora) y [UD Spanish GSD](https://github.com/UniversalDependencies/UD_Spanish-GSD) y se distribuye bajo la licencia [CC BY-SA 4.0](https://github.com/SergeyShk/esSyntax/blob/master/LICENSE-MODEL.txt).
+
+## Cita
+
+Si usa **esSyntax** en investigación o en programas, cítelo con la siguiente entrada de BibTeX: así ayuda al desarrollo y al mantenimiento del proyecto. Los mismos metadatos están en [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub los muestra en «Cite this repository». El Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) en Zenodo apunta a todas las versiones de la biblioteca; el DOI de una versión está en la página de su publicación.
+
+```bibtex
+@software{esSyntax,
+  author = {Sergey Shkarin},
+  title = {{esSyntax, a fast dependency parser for Spanish}},
+  year = 2026,
+  doi = {10.5281/zenodo.24456955},
+  url = {https://github.com/SergeyShk/esSyntax}
+}
+```
