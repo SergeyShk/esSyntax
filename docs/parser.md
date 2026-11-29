@@ -114,15 +114,15 @@ An abbreviation that the segmenter does not know ends the sentence; your own seg
     [('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'appos'), ('.', 1, 'punct')]
     ```
 
-A word that esMorph does not know gets a guessed analysis; an analyzer with your words gives it the analyses of a sample word:
+A word that esMorph does not know gets a guessed analysis - here a name, as the word is capitalized; an analyzer with your words gives it the analyses of a sample word:
 
 === "Code"
 
     ``` python
     from esmorph import Analyzer
 
-    text = "Ella tiktokea cada mañana."
-    parser.parse_text(text).words[1].upos
+    text = "Tiktokea todos los días."
+    parser.parse_text(text).words[0].upos
     analyzer = Analyzer(words={"tiktokear": "bloguear"})
     document = parser.parse_text(text, analyzer=analyzer)
     [(word.form, word.upos, word.head, word.deprel) for word in document.words]
@@ -131,8 +131,8 @@ A word that esMorph does not know gets a guessed analysis; an analyzer with your
 === "Result"
 
     ```
-    'NOUN'
-    [('Ella', 'PRON', 2, 'nsubj'), ('tiktokea', 'VERB', 0, 'root'), ('cada', 'DET', 4, 'det'), ('mañana', 'NOUN', 2, 'obl'), ('.', 'PUNCT', 2, 'punct')]
+    'PROPN'
+    [('Tiktokea', 'VERB', 0, 'root'), ('todos', 'DET', 4, 'det'), ('los', 'DET', 4, 'det'), ('días', 'NOUN', 1, 'obl'), ('.', 'PUNCT', 1, 'punct')]
     ```
 
 </div>
@@ -286,7 +286,7 @@ Exceptions: `ValueError` - a sentence is not three collections, their lengths di
 
 ## Probabilities { #probs }
 
-With `probs=True` every word has, besides its head and relation, two probabilities from the model: `head_prob` of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the [window](#tree) and the head given by building the tree), and `deprel_prob` of the relation given this head among the relations other than `root`; the `root` relation of the root is set by the [rule](#tree), and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.7 % of the words with `head_prob` from 0.99 (74 % of the words) and for 38 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean `head_prob` is 2.8 points above the share of right heads, and the mean product 2.9 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.0 and 10.2 points.
+With `probs=True` every word has, besides its head and relation, two probabilities from the model: `head_prob` of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the [window](#tree) and the head given by building the tree), and `deprel_prob` of the relation given this head among the relations other than `root`; the `root` relation of the root is set by the [rule](#tree), and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.5 % of the words with `head_prob` from 0.99 (74 % of the words) and for 39 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean `head_prob` is 2.9 points above the share of right heads, and the mean product 3.0 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.4 points.
 
 === "Code"
 
@@ -303,10 +303,10 @@ With `probs=True` every word has, besides its head and relation, two probabiliti
 === "Result"
 
     ```
-    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.49), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.81, 0.9), ('.', 1, 'punct', 1.0, 1.0)]
+    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.63), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.91, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
     ```
 
-The telescope may be the girl's: the head of `telescopio` is `Vi` with probability 0.81, and the relation `obj` of `niña` has only 0.49.
+The telescope may be the girl's: the head of `telescopio` is `Vi` with probability 0.91, and the relation `obj` of `niña` has only 0.63.
 
 ## The parse tree { #tree }
 

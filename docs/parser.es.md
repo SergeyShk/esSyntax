@@ -114,15 +114,15 @@ Una abreviatura que el segmentador no conoce termina la oración; un segmentador
     [('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'appos'), ('.', 1, 'punct')]
     ```
 
-Una palabra que esMorph no conoce recibe un análisis estimado; un analizador con sus palabras le da los análisis de una palabra modelo:
+Una palabra que esMorph no conoce recibe un análisis estimado - aquí un nombre, porque empieza con mayúscula; un analizador con sus palabras le da los análisis de una palabra modelo:
 
 === "Código"
 
     ``` python
     from esmorph import Analyzer
 
-    text = "Ella tiktokea cada mañana."
-    parser.parse_text(text).words[1].upos
+    text = "Tiktokea todos los días."
+    parser.parse_text(text).words[0].upos
     analyzer = Analyzer(words={"tiktokear": "bloguear"})
     document = parser.parse_text(text, analyzer=analyzer)
     [(word.form, word.upos, word.head, word.deprel) for word in document.words]
@@ -131,8 +131,8 @@ Una palabra que esMorph no conoce recibe un análisis estimado; un analizador co
 === "Resultado"
 
     ```
-    'NOUN'
-    [('Ella', 'PRON', 2, 'nsubj'), ('tiktokea', 'VERB', 0, 'root'), ('cada', 'DET', 4, 'det'), ('mañana', 'NOUN', 2, 'obl'), ('.', 'PUNCT', 2, 'punct')]
+    'PROPN'
+    [('Tiktokea', 'VERB', 0, 'root'), ('todos', 'DET', 4, 'det'), ('los', 'DET', 4, 'det'), ('días', 'NOUN', 1, 'obl'), ('.', 'PUNCT', 1, 'punct')]
     ```
 
 </div>
@@ -286,7 +286,7 @@ Excepciones: `ValueError` - una oración no son tres colecciones, sus longitudes
 
 ## Probabilidades { #probs }
 
-Con `probs=True` cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.7 % de las palabras con `head_prob` desde 0.99 (el 74 % de las palabras) y en el 38 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.8 puntos por encima de la proporción de núcleos correctos, y la media del producto 2.9 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.0 y 10.2 puntos.
+Con `probs=True` cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.5 % de las palabras con `head_prob` desde 0.99 (el 74 % de las palabras) y en el 39 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.9 puntos por encima de la proporción de núcleos correctos, y la media del producto 3.0 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.4 puntos.
 
 === "Código"
 
@@ -303,10 +303,10 @@ Con `probs=True` cada palabra tiene, además de su núcleo y su relación, dos p
 === "Resultado"
 
     ```
-    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.49), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.81, 0.9), ('.', 1, 'punct', 1.0, 1.0)]
+    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.63), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.91, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
     ```
 
-El telescopio puede ser de la niña: el núcleo de `telescopio` es `Vi` con probabilidad 0.81, y la relación `obj` de `niña` tiene solo 0.49.
+El telescopio puede ser de la niña: el núcleo de `telescopio` es `Vi` con probabilidad 0.91, y la relación `obj` de `niña` tiene solo 0.63.
 
 ## El árbol del análisis { #tree }
 
