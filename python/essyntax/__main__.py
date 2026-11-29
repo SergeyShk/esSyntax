@@ -317,10 +317,22 @@ def _spaces_after(conllu: str, spaces: str) -> str:
     misc = next(line for line in pair.to_conllu().split("\n") if line[:2] == "1\t").split("\t")[9]
     if misc == "_":
         return conllu
-    before, _, last = conllu.rstrip("\n").rpartition("\n")
-    fields = last.split("\t")
+    before, blank, sentence = conllu.rstrip("\n").rpartition("\n\n")
+    lines = sentence.split("\n")
+    word = lines[-1].split("\t", 1)[0]
+    # The spaces after a multiword token are on its range line
+    at = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if line[:1].isdigit() and line.split("\t", 1)[0].endswith(f"-{word}")
+        ),
+        len(lines) - 1,
+    )
+    fields = lines[at].split("\t")
     fields[9] = misc
-    return before + "\n" + "\t".join(fields) + "\n\n"
+    lines[at] = "\t".join(fields)
+    return before + blank + "\n".join(lines) + "\n\n"
 
 
 def _no_indent(conllu: str) -> str:
