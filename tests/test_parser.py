@@ -3,14 +3,13 @@ import os
 import pickle
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import weakref
 import zlib
 from pathlib import Path
 
-import anyseg
-import esmorph
 import pytest
 from anyseg import Document, Segmenter, read_conllu
 from esmorph import Analyzer
@@ -140,6 +139,20 @@ def test_parse_probs(parser):
     upos = ["VERB", "ADP", "DET", "NOUN", "ADP", "DET", "NOUN"]
     feats = ["Tense=Past", None, "Gender=Fem", "Gender=Fem", None, "Gender=Masc", "Gender=Masc"]
     assert parser.parse(words, upos, feats, probs=True)[6][2] < 0.9
+
+
+def test_forms_read_as_esmorph(parser):
+    # Combining marks, invisible characters, hyphens and ligatures of Unicode, which esMorph reads
+    # away, do not change the parse
+    written = ["\ufeffLa", "nin\u0303a", "lee", "un", "li\u00adbro\u200b", "."]
+    assert parser.parse(written, UPOS, FEATS, probs=True) == parser.parse(
+        WORDS, UPOS, FEATS, probs=True
+    )
+    upos = ["DET", "NOUN", "VERB", "ADV", "PUNCT"]
+    feats = ["Gender=Masc", "Gender=Masc", "Tense=Pres", None, None]
+    expected = parser.parse(["El", "ex-ministro", "firma", "aquí", "."], upos, feats, probs=True)
+    written = ["El", "ex\u2011ministro", "\ufb01rma", "aqui\u0301", "."]
+    assert parser.parse(written, upos, feats, probs=True) == expected
 
 
 def test_probs_type(parser):
@@ -458,24 +471,31 @@ def test_parse_text_with_own_tools(parser):
         parser.parse_text(text, analyzer=Wrong())
 
 
-def test_parse_text_makes_only_missing_tools(monkeypatch):
-    # With an own analyzer the default one is not made, nor the default segmenter with an own one
-    text = "El gato duerme."
-    segmenter, analyzer = Segmenter("es"), Analyzer()
-
-    def forbidden(*args, **kwargs):
-        raise AssertionError("a default tool is made")
-
-    with_analyzer, with_segmenter = Parser(), Parser()
-    with monkeypatch.context() as patch:
-        patch.setattr(esmorph, "Analyzer", forbidden)
-        expected = with_analyzer.parse_text(text, analyzer=analyzer).to_conllu()
-    with monkeypatch.context() as patch:
-        patch.setattr(anyseg, "Segmenter", forbidden)
-        assert with_segmenter.parse_text(text, segmenter=segmenter).to_conllu() == expected
-    # The missing default is made later, when it is needed
-    assert with_analyzer.parse_text(text).to_conllu() == expected
-    assert with_segmenter.parse_text(text).to_conllu() == expected
+def test_parse_text_makes_default_tools_once():
+    # In a new process: with an own analyzer the default one is not made, nor the default segmenter
+    # with an own one; a default tool is made once and serves the parsers made later too
+    script = """
+import anyseg, esmorph
+from essyntax import Parser
+text = "El gato duerme."
+segmenter, analyzer = anyseg.Segmenter("es"), esmorph.Analyzer()
+made = []
+Segmenter, Analyzer = anyseg.Segmenter, esmorph.Analyzer
+anyseg.Segmenter = lambda *args: made.append("segmenter") or Segmenter(*args)
+esmorph.Analyzer = lambda *args: made.append("analyzer") or Analyzer(*args)
+expected = Parser().parse_text(text, segmenter=segmenter, analyzer=analyzer).to_conllu()
+assert Parser().parse_text(text, analyzer=analyzer).to_conllu() == expected
+assert made == ["segmenter"], made
+assert Parser().parse_text(text, segmenter=segmenter).to_conllu() == expected
+assert made == ["segmenter", "analyzer"], made
+for _ in range(3):
+    assert Parser().parse_text(text).to_conllu() == expected
+assert made == ["segmenter", "analyzer"], made
+"""
+    run = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, check=False
+    )
+    assert run.returncode == 0, run.stderr
 
 
 def test_model_from_path(tmp_path, parser):
