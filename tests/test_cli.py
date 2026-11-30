@@ -161,6 +161,27 @@ def test_pieces_like_esmorph(tmp_path):
         )
 
 
+def test_pieces_go_out_at_once(parser):
+    # A piece cut inside a long paragraph is written before the next one is read: a slow source gets
+    # the parse of what it has written
+    data = ("El niño lee un libro.\n" * 13000).encode()
+    reads: list[bytes] = []
+
+    class Slow:
+        def read(self, size):
+            if len(reads) == 5:
+                # The first piece is out before the input goes on
+                assert stdout.getvalue().count(b"# sent_id") > 9000
+            chunk = data[len(reads) * size : (len(reads) + 1) * size]
+            reads.append(chunk)
+            return chunk
+
+    stdout = io.BytesIO()
+    assert command.run([], Slow(), stdout, io.StringIO()) == 0
+    expected = command.run([], io.BytesIO(data), (whole := io.BytesIO()), io.StringIO())
+    assert expected == 0 and stdout.getvalue() == whole.getvalue()
+
+
 def test_long_line(parser):
     # A line longer than a chunk of reading is given in parts at the bounds of characters
     text = "El niño y la niña duermen. " * 6000 + "\n"
@@ -330,6 +351,11 @@ def test_encoding(tmp_path):
         "",
         f"essyntax: {subtitles}: the file is not in UTF-8 (line 3)\n",
     )
+    # A line of Latin-1 after the first chunks of a file: the paragraphs read before it are parsed
+    late = "El gato duerme.\n\n" * 4500 + "La niña lee.\n"
+    code, out, err = call(data=late.encode("latin-1"))
+    assert (code, err) == (1, "essyntax: -: the file is not in UTF-8 (line 9001)\n")
+    assert len(sentence_ids(out)) > 3800
     assert (
         call(data="El gato duerme\n".encode("utf-16"))[2]
         == "essyntax: -: the file is not in UTF-8 (line 1)\n"
