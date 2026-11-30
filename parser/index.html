@@ -991,7 +991,7 @@
 <p class="metric-meta"><code>parse_text</code> · <code>anyseg.Document</code></p>
 <div class="signature highlight"><pre><span></span><code><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">segmenter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">analyzer</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
-<p>Splits the text into sentences, tokens and their words with the <a href="https://sergeyshk.github.io/anySeg/">anySeg</a> segmenter (<code>del</code> is <code>de</code> + <code>el</code>), gives the words their lemma, part of speech and features in context with the <a href="https://sergeyshk.github.io/esMorph/">esMorph</a> morphological analyzer, which also splits into words a token that the segmenter leaves whole (<code>pónganselo</code> is <code>pongan</code> + <code>se</code> + <code>lo</code>), and finds the head and the relation of every word. Returns an anySeg document (<code>anyseg.Document</code>) with the columns <code>lemma</code>, <code>upos</code>, <code>feats</code>, <code>head</code> and <code>deprel</code>: its words, sentences and CoNLL-U output are described in the <a href="https://sergeyshk.github.io/anySeg/document/">anySeg documentation</a>. The document keeps the multiword tokens; their words are parsed as the other words. The default segmenter and analyzer are created on the first call and reused afterwards; your own - a segmenter with your abbreviations or an analyzer with your words, for example - are passed as parameters. The parser does not change the sentence boundaries of anySeg.</p>
+<p>Splits the text into sentences, tokens and their words with the <a href="https://sergeyshk.github.io/anySeg/">anySeg</a> segmenter (<code>del</code> is <code>de</code> + <code>el</code>), gives the words their lemma, part of speech and features in context with the <a href="https://sergeyshk.github.io/esMorph/">esMorph</a> morphological analyzer, which also splits into words a token that the segmenter leaves whole (<code>pónganselo</code> is <code>pongan</code> + <code>se</code> + <code>lo</code>), and finds the head and the relation of every word. Returns an anySeg document (<code>anyseg.Document</code>) with the columns <code>lemma</code>, <code>upos</code>, <code>feats</code>, <code>head</code> and <code>deprel</code>: its words, sentences and CoNLL-U output are described in the <a href="https://sergeyshk.github.io/anySeg/document/">anySeg documentation</a>. The document keeps the multiword tokens; their words are parsed as the other words. The default segmenter and analyzer are created once per process, on the first call without your own, and shared by all parsers; your own - a segmenter with your abbreviations or an analyzer with your words, for example - are passed as parameters. The parser does not change the sentence boundaries of anySeg.</p>
 <table>
 <thead>
 <tr>
@@ -1066,22 +1066,22 @@
 </div>
 </div>
 </div>
-<p>A word that esMorph does not know gets a guessed analysis; an analyzer with your words gives it the analyses of a sample word:</p>
+<p>A word that esMorph does not know gets a guessed analysis - here a name, as the word is capitalized; an analyzer with your words gives it the analyses of a sample word:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="4:2"><input checked="checked" id="__tabbed_4_1" name="__tabbed_4" type="radio" /><input id="__tabbed_4_2" name="__tabbed_4" type="radio" /><div class="tabbed-labels"><label for="__tabbed_4_1">Code</label><label for="__tabbed_4_2">Result</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">esmorph</span><span class="w"> </span><span class="kn">import</span> <span class="n">Analyzer</span>
 
-<span class="n">text</span> <span class="o">=</span> <span class="s2">"Ella tiktokea cada mañana."</span>
-<span class="n">parser</span><span class="o">.</span><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">words</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">upos</span>
+<span class="n">text</span> <span class="o">=</span> <span class="s2">"Tiktokea todos los días."</span>
+<span class="n">parser</span><span class="o">.</span><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">words</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">upos</span>
 <span class="n">analyzer</span> <span class="o">=</span> <span class="n">Analyzer</span><span class="p">(</span><span class="n">words</span><span class="o">=</span><span class="p">{</span><span class="s2">"tiktokear"</span><span class="p">:</span> <span class="s2">"bloguear"</span><span class="p">})</span>
 <span class="n">document</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">analyzer</span><span class="o">=</span><span class="n">analyzer</span><span class="p">)</span>
 <span class="p">[(</span><span class="n">word</span><span class="o">.</span><span class="n">form</span><span class="p">,</span> <span class="n">word</span><span class="o">.</span><span class="n">upos</span><span class="p">,</span> <span class="n">word</span><span class="o">.</span><span class="n">head</span><span class="p">,</span> <span class="n">word</span><span class="o">.</span><span class="n">deprel</span><span class="p">)</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">document</span><span class="o">.</span><span class="n">words</span><span class="p">]</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>'NOUN'
-[('Ella', 'PRON', 2, 'nsubj'), ('tiktokea', 'VERB', 0, 'root'), ('cada', 'DET', 4, 'det'), ('mañana', 'NOUN', 2, 'obl'), ('.', 'PUNCT', 2, 'punct')]
+<div class="highlight"><pre><span></span><code>'PROPN'
+[('Tiktokea', 'VERB', 0, 'root'), ('todos', 'DET', 4, 'det'), ('los', 'DET', 4, 'det'), ('días', 'NOUN', 1, 'obl'), ('.', 'PUNCT', 1, 'punct')]
 </code></pre></div>
 </div>
 </div>
@@ -1271,7 +1271,7 @@
 </div>
 </div>
 <h2 id="probs">Probabilities<a class="headerlink" href="#probs" title="Permanent link">&para;</a></h2>
-<p>With <code>probs=True</code> every word has, besides its head and relation, two probabilities from the model: <code>head_prob</code> of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the <a href="#tree">window</a> and the head given by building the tree), and <code>deprel_prob</code> of the relation given this head among the relations other than <code>root</code>; the <code>root</code> relation of the root is set by the <a href="#tree">rule</a>, and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.7 % of the words with <code>head_prob</code> from 0.99 (74 % of the words) and for 38 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean <code>head_prob</code> is 2.8 points above the share of right heads, and the mean product 2.9 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.0 and 10.2 points.</p>
+<p>With <code>probs=True</code> every word has, besides its head and relation, two probabilities from the model: <code>head_prob</code> of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the <a href="#tree">window</a> and the head given by building the tree), and <code>deprel_prob</code> of the relation given this head among the relations other than <code>root</code>; the <code>root</code> relation of the root is set by the <a href="#tree">rule</a>, and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.5 % of the words with <code>head_prob</code> from 0.99 (74 % of the words) and for 39 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean <code>head_prob</code> is 2.9 points above the share of right heads, and the mean product 3.0 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.4 points.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div class="tabbed-labels"><label for="__tabbed_9_1">Code</label><label for="__tabbed_9_2">Result</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -1285,12 +1285,12 @@
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>[('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.49), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.81, 0.9), ('.', 1, 'punct', 1.0, 1.0)]
+<div class="highlight"><pre><span></span><code>[('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.63), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.91, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
 </code></pre></div>
 </div>
 </div>
 </div>
-<p>The telescope may be the girl's: the head of <code>telescopio</code> is <code>Vi</code> with probability 0.81, and the relation <code>obj</code> of <code>niña</code> has only 0.49.</p>
+<p>The telescope may be the girl's: the head of <code>telescopio</code> is <code>Vi</code> with probability 0.91, and the relation <code>obj</code> of <code>niña</code> has only 0.63.</p>
 <h2 id="tree">The parse tree<a class="headerlink" href="#tree" title="Permanent link">&para;</a></h2>
 <p>Every word has one head, a sentence has one root, and there are no cycles; non-projective trees (crossing relations) are allowed. The parser picks the tree with the highest sum of head scores (the Chu - Liu - Edmonds algorithm). For degenerate sentences, where the best heads give more than 16 cycles or 8 root candidates, the tree is built faster: the extra roots and the nodes of cycles are attached to the best root. The tree of a sentence longer than 256 words is built the same way - a text without punctuation, for example, which the segmenter does not split into sentences; the head of a word in it is looked for among 64 words on each side and the root: the model is trained on sentences of up to about 150 words and finds heads farther away badly, and the parsing time grows linearly with the length. The relations come with subtypes, as in the UD annotation of AnCora (<code>nsubj:pass</code>, <code>obl:arg</code>, <code>expl:pv</code>); only the root has the <code>root</code> relation; the CoNLL 2018 evaluation compares the relation without the subtype.</p>
 <h2 id="threads">Threads and processes<a class="headerlink" href="#threads" title="Permanent link">&para;</a></h2>

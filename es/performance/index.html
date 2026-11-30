@@ -828,7 +828,7 @@
 
 
 <h1 id="comparacion">Comparación<a class="headerlink" href="#comparacion" title="Permanent link">&para;</a></h1>
-<p>Desde el texto en bruto esSyntax analiza con más precisión que spaCy, incluido su modelo de transformer, y que UDPipe 1 en los cuatro conjuntos de prueba: 2.8-6.5 puntos de LAS más que spaCy <code>es_dep_news_trf</code> y 5.9-12.5 más que los demás. Está a la par del modelo por defecto de Stanza en AnCora y COSER y por detrás de él en GSD y PUD, cuyas convenciones ese modelo aprende de GSD; supera al modelo AnCora de Stanza en GSD y PUD y queda 1.2-1.7 puntos por detrás de él en AnCora y COSER; Stanza accurate, con un transformer, va por delante en los cuatro conjuntos. A la vez esSyntax analiza 31 mil palabras por segundo en un hilo junto con las etiquetas de esMorph - casi tan rápido como los modelos de spaCy sin transformer, 23 veces más rápido que spaCy <code>es_dep_news_trf</code> y 27 veces más rápido que Stanza -, se carga en 0.01 s y necesita 120 MB de memoria, 6 veces menos que el modelo más pequeño de spaCy.</p>
+<p>Desde el texto en bruto esSyntax analiza con más precisión que spaCy, incluido su modelo de transformer, y que UDPipe 1 en los cuatro conjuntos de prueba: 2.7-6.3 puntos de LAS más que spaCy <code>es_dep_news_trf</code> y 5.8-12.3 más que los demás. Está a la par del modelo por defecto de Stanza en AnCora y COSER y por detrás de él en GSD y PUD, cuyas convenciones ese modelo aprende de GSD; supera al modelo AnCora de Stanza en GSD y PUD y queda 1.3-1.9 puntos por detrás de él en AnCora y COSER; Stanza accurate, con un transformer, va por delante en los cuatro conjuntos. A la vez esSyntax analiza 32 mil palabras por segundo en un hilo junto con las etiquetas de esMorph - tan rápido como los modelos de spaCy sin transformer, 24 veces más rápido que spaCy <code>es_dep_news_trf</code> y 28 veces más rápido que Stanza -, se carga en 0.01 s y necesita 120 MB de memoria, 6 veces menos que el modelo más pequeño de spaCy.</p>
 <h2 id="quality">Calidad<a class="headerlink" href="#quality" title="Permanent link">&para;</a></h2>
 <p>El estándar de referencia son las partes de prueba de los treebanks <a href="https://github.com/UniversalDependencies/UD_Spanish-AnCora">UD Spanish AnCora</a>, <a href="https://github.com/UniversalDependencies/UD_Spanish-GSD">GSD</a>, <a href="https://github.com/UniversalDependencies/UD_Spanish-PUD">PUD</a> y <a href="https://github.com/UniversalDependencies/UD_Spanish-COSER">COSER</a> de la versión UD 2.19: noticias, textos de la web, oraciones de noticias y de Wikipedia traducidas de otras lenguas y habla rural. Las métricas son las del script oficial de evaluación de <a href="https://universaldependencies.org/conll18/evaluation.html">CoNLL 2018</a>: UAS es la proporción de palabras con el núcleo correcto, y LAS, con el núcleo y la relación correctos (sin su subtipo); los signos de puntuación se cuentan. Los treebanks siguen convenciones distintas, así que hay que comparar los sistemas en un mismo conjunto, y no los conjuntos entre sí.</p>
 <p>Con qué se entrenaron los modelos:</p>
@@ -855,10 +855,10 @@
 <tbody>
 <tr>
 <td style="text-align: left;">esSyntax</td>
-<td style="text-align: right;">91.94 / 89.25</td>
-<td style="text-align: right;">87.06 / 80.95</td>
-<td style="text-align: right;">89.57 / 81.97</td>
-<td style="text-align: right;">73.66 / 65.52</td>
+<td style="text-align: right;">91.76 / 88.98</td>
+<td style="text-align: right;">86.89 / 80.77</td>
+<td style="text-align: right;">89.71 / 82.12</td>
+<td style="text-align: right;">73.68 / 65.43</td>
 </tr>
 <tr>
 <td style="text-align: left;">spaCy es_core_news_sm</td>
@@ -1014,10 +1014,10 @@
 <tbody>
 <tr>
 <td style="text-align: left;">esSyntax</td>
-<td style="text-align: right;">92.15 / 89.44</td>
-<td style="text-align: right;">87.83 / 81.68</td>
-<td style="text-align: right;">89.85 / 82.21</td>
-<td style="text-align: right;">75.39 / 67.03</td>
+<td style="text-align: right;">91.98 / 89.17</td>
+<td style="text-align: right;">87.68 / 81.48</td>
+<td style="text-align: right;">89.98 / 82.36</td>
+<td style="text-align: right;">75.47 / 67.11</td>
 </tr>
 <tr>
 <td style="text-align: left;">spaCy es_core_news_sm</td>
@@ -1092,15 +1092,15 @@
 <tbody>
 <tr>
 <td style="text-align: left;">esSyntax</td>
-<td style="text-align: right;">31 253</td>
+<td style="text-align: right;">31 942</td>
 <td style="text-align: right;"><strong>0.01</strong></td>
 <td style="text-align: right;"><strong>120</strong></td>
 </tr>
 <tr>
 <td style="text-align: left;">spaCy es_core_news_sm</td>
-<td style="text-align: right;"><strong>34 069</strong></td>
-<td style="text-align: right;">1.77</td>
-<td style="text-align: right;">743</td>
+<td style="text-align: right;"><strong>33 685</strong></td>
+<td style="text-align: right;">2.56</td>
+<td style="text-align: right;">724</td>
 </tr>
 <tr>
 <td style="text-align: left;">spaCy es_core_news_md</td>
@@ -1146,15 +1146,15 @@
 </tr>
 </tbody>
 </table>
-<p>spaCy recibe las palabras como un <code>Doc</code> ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas: la carga media de 1 minuto era inferior a 4 (3.3-4.0) antes de cada medición. esSyntax y spaCy <code>es_core_news_sm</code>, medidos uno tras otro tres veces, dieron 31 253-31 401 y 32 663-34 069 palabras por segundo.</p>
+<p>spaCy recibe las palabras como un <code>Doc</code> ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas: la carga media de 1 minuto era inferior a 4 (3.3-4.0) antes de cada medición. esSyntax y spaCy <code>es_core_news_sm</code> se midieron de nuevo, después de los demás sistemas, uno tras otro tres veces: 30 279-31 942 y 32 781-34 688 palabras por segundo.</p>
 <h2 id="reproduce">Cómo reproducir<a class="headerlink" href="#reproduce" title="Permanent link">&para;</a></h2>
 <p>El script <code>scripts/compare.py</code> descarga las partes de prueba de los treebanks, el script de evaluación de CoNLL 2018 y los modelos de los demás sistemas comprobando su SHA-256 (los modelos de Stanza, con su propio descargador, y después las sumas de control de sus archivos), analiza los conjuntos con cada sistema y calcula las métricas, mide la velocidad, la carga y la memoria en un proceso aparte para cada sistema y escribe las tablas. El texto en bruto de un conjunto es el texto de sus oraciones por párrafos; GSD y COSER no tienen párrafos y son un solo texto cada uno. Las versiones de los paquetes están fijadas en <code>scripts/compare.py.lock</code>; esSyntax se toma de un wheel construido desde el repositorio, y esMorph y anySeg se fijan en la orden (sus versiones se guardan en los resultados):</p>
 <div class="highlight"><pre><span></span><code>rm<span class="w"> </span>-rf<span class="w"> </span>target/compare/wheels
 uvx<span class="w"> </span>maturin@1.15.0<span class="w"> </span>build<span class="w"> </span>--release<span class="w"> </span>--locked<span class="w"> </span>-o<span class="w"> </span>target/compare/wheels
-uvx<span class="w"> </span>uv@0.13.5<span class="w"> </span>run<span class="w"> </span>--with<span class="w"> </span>target/compare/wheels/essyntax-*.whl<span class="w"> </span>--with<span class="w"> </span><span class="nv">esmorph</span><span class="o">==</span><span class="m">0</span>.6.0<span class="w"> </span>--with<span class="w"> </span><span class="nv">anyseg</span><span class="o">==</span><span class="m">0</span>.5.0<span class="w"> </span><span class="se">\</span>
+uvx<span class="w"> </span>uv@0.13.5<span class="w"> </span>run<span class="w"> </span>--with<span class="w"> </span>target/compare/wheels/essyntax-*.whl<span class="w"> </span>--with<span class="w"> </span><span class="nv">esmorph</span><span class="o">==</span><span class="m">0</span>.7.0<span class="w"> </span>--with<span class="w"> </span><span class="nv">anyseg</span><span class="o">==</span><span class="m">0</span>.5.0<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>scripts/compare.py<span class="w"> </span>target/compare
 </code></pre></div>
-<p>Versiones: Python 3.11, esMorph 0.6.0, anySeg 0.5.0, spaCy 3.8.16 con los modelos 3.8.0 sin NER, Stanza 1.15.0 con sus modelos 1.15.0 en la CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 con el modelo <code>spanish-ancora-ud-2.5-191206</code>.</p>
+<p>Versiones: Python 3.11, esMorph 0.7.0, anySeg 0.5.0, spaCy 3.8.16 con los modelos 3.8.0 sin NER, Stanza 1.15.0 con sus modelos 1.15.0 en la CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 con el modelo <code>spanish-ancora-ud-2.5-191206</code>.</p>
 
 
 

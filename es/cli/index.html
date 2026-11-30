@@ -853,7 +853,7 @@
 <div class="highlight"><pre><span></span><code>1   Ella    _   PRON    _   Case=Nom|Person=3   2   nsubj   _   _
 2   duerme  _   VERB    _   Mood=Ind|Person=3   0   root    _   _
 </code></pre></div>
-<p>El modelo está entrenado con las etiquetas de esMorph, y los rasgos deben estar completos; con las etiquetas de referencia de los treebanks el LAS en las palabras de referencia de AnCora dev y GSD dev es 0.4 y 1.4 puntos más alto. Para sustituir la morfología de un archivo CoNLL-U por la de esMorph y analizarlo, encadene los comandos:</p>
+<p>El modelo está entrenado con las etiquetas de esMorph, y los rasgos deben estar completos; con las etiquetas de referencia de los treebanks el LAS en las palabras de referencia de AnCora dev y GSD dev es 0.4 y 1.5 puntos más alto. Para sustituir la morfología de un archivo CoNLL-U por la de esMorph y analizarlo, encadene los comandos:</p>
 <div class="highlight"><pre><span></span><code>esmorph<span class="w"> </span>-i<span class="w"> </span>conllu<span class="w"> </span>-f<span class="w"> </span>conllu<span class="w"> </span>gold.conllu<span class="w"> </span><span class="p">|</span><span class="w"> </span>essyntax<span class="w"> </span>-i<span class="w"> </span>conllu<span class="w"> </span>&gt;<span class="w"> </span>parsed.conllu
 </code></pre></div>
 <h2 id="output">Salida<a class="headerlink" href="#output" title="Permanent link">&para;</a></h2>
