@@ -614,6 +614,20 @@ def test_esmorph_tags_match_training():
     assert total > 4000
     assert upos_diff <= total * 0.005, f"parts of speech differ in {upos_diff} of {total} words"
     assert feats_diff <= total * 0.005, f"features differ in {feats_diff} of {total} words"
+    # The relation of a clitic follows its case: a shift in the case of the pronouns, a small share
+    # of the words, is caught on its own
+    pronouns = [
+        (before, after) for upos, before, _, after in pairs if upos == "PRON" and case(before)
+    ]
+    case_diff = sum(case(before) != case(after) for before, after in pronouns)
+    assert len(pronouns) > 100
+    assert case_diff <= 2, f"the case differs in {case_diff} of {len(pronouns)} pronouns"
+
+
+def case(feats):
+    """The case of a word by its features in the CoNLL-U notation"""
+    pairs = (pair.partition("=") for pair in (feats or "").split("|"))
+    return next((value for name, _, value in pairs if name == "Case"), None)
 
 
 def test_pickle_and_copy(tmp_path, parser):
