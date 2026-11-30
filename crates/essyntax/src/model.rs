@@ -405,7 +405,8 @@ fn best_label(row: &[f32], skip: Option<usize>) -> usize {
 
 /// Form for the vocabulary of the model: lowercase letters, as esMorph reads a word - without
 /// invisible characters, with the hyphen-minus for a hyphen of Unicode, the letters of a ligature
-/// (U+FB01 is `fi`) and a combining mark of Spanish joined to its letter (`o` + U+0301 is `ó`)
+/// (U+FB01 is `fi`) and a combining mark of Spanish joined to its letter (`o` + U+0301 is `ó`, and so
+/// is the dotless `ı` + U+0301 that a PDF of LaTeX gives for `í`)
 fn normalize(form: &str) -> String {
     if form.is_ascii() || !form.chars().any(changes) {
         return form.to_lowercase();
@@ -480,6 +481,7 @@ fn combined(base: char, mark: char) -> Option<char> {
             ('a', 'á'),
             ('e', 'é'),
             ('i', 'í'),
+            ('ı', 'í'),
             ('o', 'ó'),
             ('u', 'ú'),
             ('A', 'Á'),
@@ -575,6 +577,8 @@ mod tests {
         assert_eq!(normalize("\u{FEFF}En\u{200B}"), "en");
         assert_eq!(normalize("ex\u{2011}ministro"), "ex-ministro");
         assert_eq!(normalize("\u{FB01}n"), "fin");
+        // The dotless i with an acute of a PDF of LaTeX
+        assert_eq!(normalize("pa\u{131}\u{301}ses"), "países");
         // A mark on a letter that does not take it and a lone mark stay
         assert_eq!(normalize("cas\u{301}a"), "cas\u{301}a");
         assert_eq!(normalize("\u{301}a"), "\u{301}a");

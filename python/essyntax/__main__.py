@@ -165,8 +165,8 @@ class Input:
 
     Description:
         The bytes are read in chunks and given as whole lines, and a line longer than a chunk in
-        parts at the bounds of characters; a read gives as many bytes as asked, as the file
-        itself would, unless a chunk comes short (a pipe, a terminal): then what has come. Wrong
+        parts at the bounds of characters; a read of a file gives as many bytes as asked, as the
+        file itself would, and a read of a pipe or a terminal what has come. Wrong
         bytes of UTF-8 and NUL before the first line of UTF-8 with non-ASCII characters mean
         another encoding of the file (Latin-1, UTF-16), after it a damaged line: its wrong bytes
         are replaced with U+FFFD. Before every read that may wait for input waiting is called:
@@ -188,6 +188,9 @@ class Input:
         self._end = False
         # The last chunk read was shorter than asked: the next read may wait for input
         self._short = False
+        self._file = _regular(raw)
+        # An error of the encoding that comes after the bytes read before it
+        self._failed: EncodingError | None = None
         # The first line whose wrong bytes are replaced with U+FFFD
         self.invalid: int | None = None
 
@@ -205,10 +208,27 @@ class Input:
             EncodingError: If the input is not in UTF-8
             OSError: If the file cannot be read
         """
-        while len(self._ready) < size and not self._end and not (self._ready and self._short):
-            self._fill()
+        while len(self._ready) < size and not self._end:
+            # A pipe or a terminal may wait for the rest of a line
+            if self._ready and (self._short or not self._file):
+                break
+            if self._failed is not None:
+                break
+            try:
+                self._fill()
+            except EncodingError as error:
+                if not self._ready:
+                    raise
+                self._failed = error
+        if not self._ready and self._failed is not None:
+            raise self._failed
         ready, self._ready = self._ready[:size], self._ready[size:]
         return ready
+
+    @property
+    def ended(self) -> bool:
+        """The input has given all its bytes to read: no read waits any more"""
+        return self._end
 
     def _fill(self) -> None:
         self._waiting()
@@ -307,14 +327,24 @@ class Input:
             yield number + 1, rest
 
 
+def _pair(spaces: str) -> anyseg.Document:
+    """A document of two tokens with the spaces between them"""
+    return anyseg.Document.from_tokens(f"a{spaces}a", [0, len(spaces) + 1], [1, len(spaces) + 2])
+
+
+def _ends_paragraph(spaces: str) -> bool:
+    """The spaces after a token end its paragraph, as anySeg reads them"""
+    return len(_pair(spaces).paragraphs) > 1
+
+
 def _spaces_after(conllu: str, spaces: str) -> str:
     """The CoNLL-U of a piece of a paragraph that goes on in the next piece: its last token gets
     the spaces after it, which in the whole text are between it and the next token"""
     if not spaces:
         return conllu
     # The spaces between two tokens of a sentence as anySeg writes them
-    pair = anyseg.Document.from_tokens(f"a{spaces}a", [0, len(spaces) + 1], [1, len(spaces) + 2])
-    misc = next(line for line in pair.to_conllu().split("\n") if line[:2] == "1\t").split("\t")[9]
+    misc = next(line for line in _pair(spaces).to_conllu().split("\n") if line[:2] == "1\t")
+    misc = misc.split("\t")[9]
     if misc == "_":
         return conllu
     before, blank, sentence = conllu.rstrip("\n").rpartition("\n\n")
@@ -345,6 +375,15 @@ def _no_indent(conllu: str) -> str:
     misc = [item for item in fields[9].split("|") if not item.startswith("SpacesBefore=")]
     fields[9] = "|".join(misc) or "_"
     return conllu[:start] + "\t".join(fields) + conllu[end:]
+
+
+def _regular(raw: _Raw) -> bool:
+    """The input is a regular file or an object without a descriptor: its reads do not wait"""
+    try:
+        mode = os.fstat(raw.fileno()).st_mode  # type: ignore[attr-defined]
+    except (AttributeError, OSError, ValueError):
+        return True
+    return stat.S_ISREG(mode)
 
 
 def _boundary(data: bytes) -> int:
@@ -470,15 +509,16 @@ class Command:
             A file starts the comment newdoc, a paragraph newpar; the numbers of the sentences go
             on over all the files, as in the commands anyseg and esmorph. A paragraph without
             blank lines longer than 256 KiB comes in pieces: the spaces between two pieces are
-            written as in the whole text, so a piece that may end such a paragraph is written
-            when the next one comes
+            written as in the whole text. A piece that does not end its paragraph before the end
+            of the input is such a piece; at the end of the input a piece waits for the next one
 
         Arguments:
             source (Input): The input
         """
         stream = self.segmenter.stream(source)
         newdoc = True
-        # A piece whose paragraph may go on: its CoNLL-U and the spaces after its last token
+        # A piece at the end of the input whose paragraph may go on: its CoNLL-U and the spaces after
+        # its last token
         held: tuple[str, str] | None = None
         for segmented in stream:
             if not segmented.sentences:
@@ -496,11 +536,13 @@ class Command:
                 conllu, newdoc = "# newdoc\n" + conllu, False
             if held is not None:
                 self.output.write(_spaces_after(*held) if continued else held[0])
+            held = None
             tail = document.text[document.tokens[-1].end :]
-            # A blank line after the last token ends the paragraph
-            if len(LINE_END.findall(tail)) > 1:
+            if _ends_paragraph(tail):
                 self.output.write(conllu)
-                held = None
+            elif not source.ended:
+                # Only a piece cut by its length goes out before the end of its paragraph
+                self.output.write(_spaces_after(conllu, tail))
             else:
                 held = conllu, tail
         if held is not None:

@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import anyseg
@@ -159,6 +160,64 @@ def test_pieces_like_esmorph(tmp_path):
         assert without_syntax(out.splitlines()) == without_syntax(
             esmorph_conllu(path).splitlines()
         )
+
+
+def test_pieces_go_out_at_once(parser):
+    # A piece cut inside a long paragraph is written before the next one is read: a slow source gets
+    # the parse of what it has written
+    data = ("El niño lee un libro.\n" * 13000).encode()
+    reads: list[bytes] = []
+
+    class Slow:
+        def read(self, size):
+            if len(reads) == 5:
+                # The first piece is out before the input goes on
+                assert stdout.getvalue().count(b"# sent_id") > 9000
+            chunk = data[len(reads) * size : (len(reads) + 1) * size]
+            reads.append(chunk)
+            return chunk
+
+    stdout = io.BytesIO()
+    assert command.run([], Slow(), stdout, io.StringIO()) == 0
+    expected = command.run([], io.BytesIO(data), (whole := io.BytesIO()), io.StringIO())
+    assert expected == 0 and stdout.getvalue() == whole.getvalue()
+
+
+def test_pipe_gives_what_has_come():
+    # A full read of a pipe that ends inside a line: the paragraphs before it are parsed before the
+    # command waits for the rest
+    data = ("El gato duerme.\n\n" * 5000).encode()
+    more = threading.Event()
+    reader, writer = os.pipe()
+
+    class Pipe:
+        def __init__(self):
+            self.reads = 0
+
+        def fileno(self):
+            return reader
+
+        def read(self, size):
+            self.reads += 1
+            if self.reads == 1:
+                return data[:size]
+            more.wait(10)
+            return data[size:] if self.reads == 2 else b""
+
+    stdout = io.BytesIO()
+    worker = threading.Thread(target=command.run, args=([], Pipe(), stdout, io.StringIO()))
+    worker.start()
+    try:
+        deadline = time.monotonic() + 5
+        while b"# sent_id" not in stdout.getvalue() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert len(sentence_ids(stdout.getvalue().decode())) > 3000
+    finally:
+        more.set()
+        worker.join()
+        os.close(reader)
+        os.close(writer)
+    assert len(sentence_ids(stdout.getvalue().decode())) == 5000
 
 
 def test_long_line(parser):
@@ -330,6 +389,11 @@ def test_encoding(tmp_path):
         "",
         f"essyntax: {subtitles}: the file is not in UTF-8 (line 3)\n",
     )
+    # A line of Latin-1 after the first chunks of a file: the paragraphs read before it are parsed
+    late = "El gato duerme.\n\n" * 4500 + "La niña lee.\n"
+    code, out, err = call(data=late.encode("latin-1"))
+    assert (code, err) == (1, "essyntax: -: the file is not in UTF-8 (line 9001)\n")
+    assert len(sentence_ids(out)) > 3800
     assert (
         call(data="El gato duerme\n".encode("utf-16"))[2]
         == "essyntax: -: the file is not in UTF-8 (line 1)\n"

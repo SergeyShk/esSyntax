@@ -46,6 +46,23 @@ assert total > 4000 and max(upos_diff, feats_diff) <= total * 0.005, (
     upos_diff,
     feats_diff,
 )
+
+
+def case(value: str | None) -> str | None:
+    """The case of a word by its features in the CoNLL-U notation"""
+    pairs = (pair.partition("=") for pair in (value or "").split("|"))
+    return next((case for name, _, case in pairs if name == "Case"), None)
+
+
+# The relation of a clitic follows its case: a shift in the case of the pronouns, a small share of
+# the words, is caught on its own
+pronouns = [
+    (before, after)
+    for word, before, after in zip(upos, feats, tagged.column("feats"), strict=True)
+    if word == "PRON" and case(before)
+]
+case_diff = sum(case(before) != case(after) for before, after in pronouns)
+assert len(pronouns) > 100 and case_diff <= 2, (esmorph.__version__, len(pronouns), case_diff)
 # The command: as a module and as the console script next to the interpreter
 result = subprocess.run(
     [sys.executable, "-m", "essyntax"],
