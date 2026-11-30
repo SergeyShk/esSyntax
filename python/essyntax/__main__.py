@@ -165,8 +165,8 @@ class Input:
 
     Description:
         The bytes are read in chunks and given as whole lines, and a line longer than a chunk in
-        parts at the bounds of characters; a read gives as many bytes as asked, as the file
-        itself would, unless a chunk comes short (a pipe, a terminal): then what has come. Wrong
+        parts at the bounds of characters; a read of a file gives as many bytes as asked, as the
+        file itself would, and a read of a pipe or a terminal what has come. Wrong
         bytes of UTF-8 and NUL before the first line of UTF-8 with non-ASCII characters mean
         another encoding of the file (Latin-1, UTF-16), after it a damaged line: its wrong bytes
         are replaced with U+FFFD. Before every read that may wait for input waiting is called:
@@ -188,6 +188,7 @@ class Input:
         self._end = False
         # The last chunk read was shorter than asked: the next read may wait for input
         self._short = False
+        self._file = _regular(raw)
         # An error of the encoding that comes after the bytes read before it
         self._failed: EncodingError | None = None
         # The first line whose wrong bytes are replaced with U+FFFD
@@ -207,7 +208,10 @@ class Input:
             EncodingError: If the input is not in UTF-8
             OSError: If the file cannot be read
         """
-        while len(self._ready) < size and not self._end and not (self._ready and self._short):
+        while len(self._ready) < size and not self._end:
+            # A pipe or a terminal may wait for the rest of a line
+            if self._ready and (self._short or not self._file):
+                break
             if self._failed is not None:
                 break
             try:
@@ -371,6 +375,15 @@ def _no_indent(conllu: str) -> str:
     misc = [item for item in fields[9].split("|") if not item.startswith("SpacesBefore=")]
     fields[9] = "|".join(misc) or "_"
     return conllu[:start] + "\t".join(fields) + conllu[end:]
+
+
+def _regular(raw: _Raw) -> bool:
+    """The input is a regular file or an object without a descriptor: its reads do not wait"""
+    try:
+        mode = os.fstat(raw.fileno()).st_mode  # type: ignore[attr-defined]
+    except (AttributeError, OSError, ValueError):
+        return True
+    return stat.S_ISREG(mode)
 
 
 def _boundary(data: bytes) -> int:
