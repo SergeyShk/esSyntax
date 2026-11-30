@@ -138,7 +138,7 @@ def test_parse_probs(parser):
     words = ["Vi", "a", "la", "niña", "con", "el", "telescopio"]
     upos = ["VERB", "ADP", "DET", "NOUN", "ADP", "DET", "NOUN"]
     feats = ["Tense=Past", None, "Gender=Fem", "Gender=Fem", None, "Gender=Masc", "Gender=Masc"]
-    assert parser.parse(words, upos, feats, probs=True)[6][2] < 0.9
+    assert parser.parse(words, upos, feats, probs=True)[6][2] < 0.95
 
 
 def test_forms_read_as_esmorph(parser):

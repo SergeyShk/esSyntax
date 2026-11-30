@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.14"
 # dependencies = [
 #     "anyseg==0.5.0",
-#     "esmorph==0.6.0",
+#     "esmorph==0.7.0",
 #     "numpy==2.5.5",
 #     "torch==2.15.0",
 # ]
@@ -21,7 +21,9 @@ Description:
     robust to tagging errors: for an ambiguous word of train the first analysis with other tags
     is taken with the probability `NOISE`, and a pair of features of a word drops out with the
     probability `FEAT_DROPOUT`. The noise is not for a gap between the tags of train and dev:
-    esMorph tags AnCora and GSD train almost as accurately as dev. The model: the input of a word
+    esMorph tags AnCora and GSD train almost as accurately as dev. Train gets copies of its
+    sentences written without accents, as users often write (`ACCENTS`), tagged by esMorph as
+    they are. The model: the input of a word
     is its form (the 20 thousand most frequent, lowercase), its endings of length 1-4 with a
     word-start mark, the UPOS, the sum of the embeddings of its first 12 pairs of features and
     the embedding of the treebank of its sentence, so the annotation conventions of AnCora and
@@ -72,11 +74,14 @@ MARKER = "AnCora"
 TREEBANK_DIM = 16
 # Sentences of AnCora dev in the check file of the core; GSD (CC BY-SA 4.0) is not distributed
 CHECK = 200
-# Tag noise of train by treebank; UPOS and features of esMorph 0.6 are right for 95.0 % of the
-# words of AnCora train and 94.9 % of dev, 90.1 % of GSD train and 89.8 % of dev
+# Tag noise of train by treebank; UPOS and features of esMorph 0.7 are right for 94.5 % of the
+# words of AnCora train and 94.4 % of dev, 89.8 % of GSD train and 89.5 % of dev
 NOISE = {"ancora": 0.05, "gsd": 0.05}
 # Probability that a pair of features of a word drops out in training
 FEAT_DROPOUT = 0.1
+# Probability of a copy of a train sentence without accents
+ACCENTS = 0.15
+UNACCENTED = str.maketrans("áéíóúüÁÉÍÓÚÜ", "aeiouuAEIOUU")
 CONFIG = {
     "hidden": 128,
     "layers": 2,
@@ -235,8 +240,46 @@ def tag(analyzer: esmorph.Analyzer, sentences: list[list[Token]]) -> list[list[t
     return out
 
 
+def unaccented(tokens: list[Token]) -> list[Token]:
+    """
+    Copy of a sentence written without accents and diaeresis; ñ stays
+
+    Arguments:
+        tokens (list[Token]): Tokens of the sentence
+
+    Returns:
+        list[Token]: Tokens of the copy
+    """
+    return [
+        (
+            form.translate(UNACCENTED),
+            space,
+            [[row[0], row[1].translate(UNACCENTED), *row[2:]] for row in rows],
+        )
+        for form, space, rows in tokens
+    ]
+
+
+def augmented(sentences: list[list[Token]], rng: random.Random) -> list[list[Token]]:
+    """
+    Copies of train sentences without accents, each with the probability `ACCENTS`
+
+    Arguments:
+        sentences (list[list[Token]]): Tokens of the sentences
+        rng (random.Random): Random numbers
+
+    Returns:
+        list[list[Token]]: Tokens of the copies
+    """
+    return [unaccented(tokens) for tokens in sentences if rng.random() < ACCENTS]
+
+
 def load(
-    path: Path, analyzer: esmorph.Analyzer, treebank: str, rng: random.Random | None = None
+    path: Path,
+    analyzer: esmorph.Analyzer,
+    treebank: str,
+    rng: random.Random | None = None,
+    seed: int = 0,
 ) -> list[Sentence]:
     """
     Sentences with the tags of esMorph and the gold heads and relations
@@ -245,12 +288,16 @@ def load(
         path (Path): CoNLL-U file
         analyzer (esmorph.Analyzer): Morphological analyzer
         treebank (str): Treebank of the file, the marker of its sentences
-        rng (random.Random | None): Make the tags noisy by `NOISE` (for train)
+        rng (random.Random | None): Make the tags noisy by `NOISE` and add the copies of
+            `augmented` (for train)
+        seed (int): Seed of the copies
 
     Returns:
         list[Sentence]: Sentences
     """
     sentences = list(read(path))
+    if rng:
+        sentences += augmented(sentences, random.Random(f"{seed}-{path.name}"))
     noise = NOISE.get(path.name.split("_")[1].split("-")[0], 0.0) if rng else 0.0
     out = []
     for tokens, tags in zip(sentences, tag(analyzer, sentences), strict=True):
@@ -936,7 +983,7 @@ def main() -> None:
     sentences = [
         s
         for name, file in TRAIN.items()
-        for s in load(args.data / file, analyzer, name, random.Random(args.seed + 7))
+        for s in load(args.data / file, analyzer, name, random.Random(args.seed + 7), args.seed)
     ]
     dev = {name: load(args.data / file, analyzer, name) for name, file in DEV.items()}
     vocab = Vocab(sentences)
@@ -970,6 +1017,7 @@ def main() -> None:
         "tags": f"esmorph {metadata.version('esmorph')}",
         "noise": NOISE,
         "feat_dropout": FEAT_DROPOUT,
+        "accents": ACCENTS,
         "torch": metadata.version("torch"),
         "python": platform.python_version(),
         "seed": args.seed,

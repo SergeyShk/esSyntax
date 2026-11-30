@@ -53,7 +53,7 @@ printf '1\tElla\t_\tPRON\t_\tCase=Nom|Person=3\t_\t_\t_\t_\n2\tduerme\t_\tVERB\t
 2	duerme	_	VERB	_	Mood=Ind|Person=3	0	root	_	_
 ```
 
-El modelo está entrenado con las etiquetas de esMorph, y los rasgos deben estar completos; con las etiquetas de referencia de los treebanks el LAS en las palabras de referencia de AnCora dev y GSD dev es 0.4 y 1.4 puntos más alto. Para sustituir la morfología de un archivo CoNLL-U por la de esMorph y analizarlo, encadene los comandos:
+El modelo está entrenado con las etiquetas de esMorph, y los rasgos deben estar completos; con las etiquetas de referencia de los treebanks el LAS en las palabras de referencia de AnCora dev y GSD dev es 0.4 y 1.5 puntos más alto. Para sustituir la morfología de un archivo CoNLL-U por la de esMorph y analizarlo, encadene los comandos:
 
 ``` bash
 esmorph -i conllu -f conllu gold.conllu | essyntax -i conllu > parsed.conllu

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "essyntax"
-version = "0.2.0.dev1"
+version = "0.2.0.dev2"
 description = "Fast Spanish dependency parser written in Rust with a Python API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,7 +38,7 @@ classifiers = [
     "Typing :: Typed",
     "Natural Language :: Spanish",
 ]
-dependencies = ["anyseg>=0.5,<0.6", "esmorph>=0.6,<0.7"]
+dependencies = ["anyseg>=0.5,<0.6", "esmorph>=0.7,<0.8"]
 
 [project.scripts]
 essyntax = "essyntax.__main__:main"

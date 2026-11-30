@@ -87,8 +87,8 @@ LAS desde el texto en bruto en las partes de prueba de los treebanks de UD 2.19 
 
 | Sistema | AnCora | GSD | PUD | COSER | Palabras/s |
 | :------ | -----: | --: | --: | ----: | ---------: |
-| esSyntax | 89.25 | 80.95 | 81.97 | 65.52 | 31 253 |
-| spaCy es_core_news_sm | 79.77 | 70.48 | 72.82 | 59.24 | 34 069 |
+| esSyntax | 88.98 | 80.77 | 82.12 | 65.43 | 31 942 |
+| spaCy es_core_news_sm | 79.77 | 70.48 | 72.82 | 59.24 | 33 685 |
 | spaCy es_dep_news_trf | 85.01 | 74.45 | 75.85 | 62.73 | 1332 |
 | Stanza | 89.19 | 84.89 | 83.99 | 65.43 | 1143 |
 | Stanza ancora | **90.90** | 80.20 | 81.41 | **66.76** | 1146 |
