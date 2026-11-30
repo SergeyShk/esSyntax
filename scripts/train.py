@@ -113,7 +113,7 @@ LIGATURES = {
     "\ufb06": "st",
 }
 MARKS = {
-    "\u0301": dict(zip("aeiouAEIOU", "áéíóúÁÉÍÓÚ", strict=True)),
+    "\u0301": {**dict(zip("aeiouAEIOU", "áéíóúÁÉÍÓÚ", strict=True)), "\u0131": "í"},
     "\u0303": {"n": "ñ", "N": "Ñ"},
     "\u0308": {"u": "ü", "U": "Ü"},
 }
