@@ -1,6 +1,6 @@
 # Comparación
 
-Desde el texto en bruto esSyntax analiza con más precisión que spaCy, incluido su modelo de transformer, y que UDPipe 1 en los cuatro conjuntos de prueba: 2.8-6.5 puntos de LAS más que spaCy `es_dep_news_trf` y 5.9-12.5 más que los demás. Está a la par del modelo por defecto de Stanza en AnCora y COSER y por detrás de él en GSD y PUD, cuyas convenciones ese modelo aprende de GSD; supera al modelo AnCora de Stanza en GSD y PUD y queda 1.2-1.7 puntos por detrás de él en AnCora y COSER; Stanza accurate, con un transformer, va por delante en los cuatro conjuntos. A la vez esSyntax analiza 31 mil palabras por segundo en un hilo junto con las etiquetas de esMorph - casi tan rápido como los modelos de spaCy sin transformer, 23 veces más rápido que spaCy `es_dep_news_trf` y 27 veces más rápido que Stanza -, se carga en 0.01 s y necesita 120 MB de memoria, 6 veces menos que el modelo más pequeño de spaCy.
+Desde el texto en bruto esSyntax analiza con más precisión que spaCy, incluido su modelo de transformer, y que UDPipe 1 en los cuatro conjuntos de prueba: 2.7-6.3 puntos de LAS más que spaCy `es_dep_news_trf` y 5.8-12.3 más que los demás. Está a la par del modelo por defecto de Stanza en AnCora y COSER y por detrás de él en GSD y PUD, cuyas convenciones ese modelo aprende de GSD; supera al modelo AnCora de Stanza en GSD y PUD y queda 1.3-1.9 puntos por detrás de él en AnCora y COSER; Stanza accurate, con un transformer, va por delante en los cuatro conjuntos. A la vez esSyntax analiza 31 mil palabras por segundo en un hilo junto con las etiquetas de esMorph - casi tan rápido como los modelos de spaCy sin transformer, 23 veces más rápido que spaCy `es_dep_news_trf` y 27 veces más rápido que Stanza -, se carga en 0.01 s y necesita 120 MB de memoria, 6 veces menos que el modelo más pequeño de spaCy.
 
 ## Calidad { #quality }
 
@@ -22,7 +22,7 @@ Cada sistema divide el texto en oraciones, tokens y palabras por sí mismo, como
 
 | Sistema | AnCora | GSD | PUD | COSER |
 | :------ | -----: | --: | --: | ----: |
-| esSyntax | 91.94 / 89.25 | 87.06 / 80.95 | 89.57 / 81.97 | 73.66 / 65.52 |
+| esSyntax | 91.76 / 88.98 | 86.89 / 80.77 | 89.71 / 82.12 | 73.68 / 65.43 |
 | spaCy es_core_news_sm | 84.07 / 79.77 | 77.96 / 70.48 | 81.90 / 72.82 | 68.08 / 59.24 |
 | spaCy es_core_news_md | 84.73 / 80.63 | 78.46 / 71.23 | 82.45 / 73.63 | 68.07 / 59.64 |
 | spaCy es_core_news_lg | 84.81 / 80.84 | 78.15 / 70.99 | 82.73 / 73.83 | 66.53 / 58.37 |
@@ -56,7 +56,7 @@ Los sistemas reciben las palabras y las oraciones de referencia, con `del` como 
 
 | Sistema | AnCora | GSD | PUD | COSER |
 | :------ | -----: | --: | --: | ----: |
-| esSyntax | 92.15 / 89.44 | 87.83 / 81.68 | 89.85 / 82.21 | 75.39 / 67.03 |
+| esSyntax | 91.98 / 89.17 | 87.68 / 81.48 | 89.98 / 82.36 | 75.47 / 67.11 |
 | spaCy es_core_news_sm | 87.64 / 82.93 | 82.24 / 74.35 | 85.34 / 75.79 | 71.00 / 61.79 |
 | spaCy es_core_news_md | 88.34 / 83.91 | 82.67 / 74.90 | 85.87 / 76.64 | 71.01 / 62.24 |
 | spaCy es_core_news_lg | 88.40 / 84.14 | 82.59 / 74.96 | 86.24 / 76.90 | 70.25 / 61.59 |
@@ -74,8 +74,8 @@ El análisis de las palabras de referencia de la parte de prueba de AnCora (53 6
 
 | Sistema | Palabras/s | Carga, s | Memoria, MB |
 | :------ | ---------: | -------: | ----------: |
-| esSyntax | 31 253 | **0.01** | **120** |
-| spaCy es_core_news_sm | **34 069** | 1.77 | 743 |
+| esSyntax | 31 942 | **0.01** | **120** |
+| spaCy es_core_news_sm | **33 685** | 2.56 | 724 |
 | spaCy es_core_news_md | 31 697 | 1.96 | 955 |
 | spaCy es_core_news_lg | 31 484 | 2.03 | 1525 |
 | spaCy es_dep_news_trf | 1332 | 2.48 | 2642 |
@@ -84,7 +84,7 @@ El análisis de las palabras de referencia de la parte de prueba de AnCora (53 6
 | Stanza accurate | 424 | 3.98 | 4150 |
 | UDPipe 1 | 6155 | 0.82 | 222 |
 
-spaCy recibe las palabras como un `Doc` ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas: la carga media de 1 minuto era inferior a 4 (3.3-4.0) antes de cada medición. esSyntax y spaCy `es_core_news_sm`, medidos uno tras otro tres veces, dieron 31 253-31 401 y 32 663-34 069 palabras por segundo.
+spaCy recibe las palabras como un `Doc` ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas: la carga media de 1 minuto era inferior a 4 (3.3-4.0) antes de cada medición. esSyntax y spaCy `es_core_news_sm` se midieron de nuevo, después de los demás sistemas, uno tras otro tres veces: 30 279-31 942 y 32 781-34 688 palabras por segundo.
 
 ## Cómo reproducir { #reproduce }
 
@@ -93,8 +93,8 @@ El script `scripts/compare.py` descarga las partes de prueba de los treebanks, e
 ``` bash
 rm -rf target/compare/wheels
 uvx maturin@1.15.0 build --release --locked -o target/compare/wheels
-uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.6.0 --with anyseg==0.5.0 \
+uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.7.0 --with anyseg==0.5.0 \
     scripts/compare.py target/compare
 ```
 
-Versiones: Python 3.11, esMorph 0.6.0, anySeg 0.5.0, spaCy 3.8.16 con los modelos 3.8.0 sin NER, Stanza 1.15.0 con sus modelos 1.15.0 en la CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 con el modelo `spanish-ancora-ud-2.5-191206`.
+Versiones: Python 3.11, esMorph 0.7.0, anySeg 0.5.0, spaCy 3.8.16 con los modelos 3.8.0 sin NER, Stanza 1.15.0 con sus modelos 1.15.0 en la CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 con el modelo `spanish-ancora-ud-2.5-191206`.
