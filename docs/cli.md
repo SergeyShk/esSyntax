@@ -53,7 +53,7 @@ printf '1\tElla\t_\tPRON\t_\tCase=Nom|Person=3\t_\t_\t_\t_\n2\tduerme\t_\tVERB\t
 2	duerme	_	VERB	_	Mood=Ind|Person=3	0	root	_	_
 ```
 
-The model is trained on the tags of esMorph, and the features should be complete; with the gold tags of the treebanks LAS on the gold words of AnCora dev and GSD dev is 0.4 and 1.4 points higher. To replace the morphology of a CoNLL-U file with that of esMorph and parse it, pipe the commands:
+The model is trained on the tags of esMorph, and the features should be complete; with the gold tags of the treebanks LAS on the gold words of AnCora dev and GSD dev is 0.4 and 1.5 points higher. To replace the morphology of a CoNLL-U file with that of esMorph and parse it, pipe the commands:
 
 ``` bash
 esmorph -i conllu -f conllu gold.conllu | essyntax -i conllu > parsed.conllu
