@@ -22,13 +22,14 @@ Fast Spanish dependency parser written in Rust, the core of the
 
 ```toml
 [dependencies]
-essyntax = "0.1"
+essyntax = "0.2"
 ```
 
-The model is not part of the crate: the parser reads it from a file. The model of version 0.1 is the file
-[`data/es-syntax.bin`](https://github.com/SergeyShk/esSyntax/raw/0.1.0/data/es-syntax.bin) of the repository at the tag
-0.1.0, trained on the treebanks UD Spanish AnCora and GSD (CC BY-SA 4.0,
-[LICENSE-MODEL.txt](https://github.com/SergeyShk/esSyntax/blob/0.1.0/LICENSE-MODEL.txt)).
+The model is not part of the crate: the parser reads it from a file. The model of version 0.2 is the file
+[`data/es-syntax.bin`](https://github.com/SergeyShk/esSyntax/raw/0.2.0/data/es-syntax.bin) of the repository at the tag
+0.2.0, trained on the treebanks UD Spanish AnCora and GSD (CC BY-SA 4.0,
+[LICENSE-MODEL.txt](https://github.com/SergeyShk/esSyntax/blob/0.2.0/LICENSE-MODEL.txt)) with the tags of esMorph 0.7.
+The format of the file has not changed since 0.1: each version of the crate reads the model of the other.
 
 ## Example
 

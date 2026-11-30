@@ -6,8 +6,8 @@ authors:
   - family-names: Shkarin
     given-names: Sergey
     email: kouki.sergey@gmail.com
-version: 0.1.0
-date-released: 2026-11-23
+version: 0.2.0
+date-released: 2026-11-29
 repository-code: "https://github.com/SergeyShk/esSyntax"
 url: "https://sergeyshk.github.io/esSyntax/"
 license: MIT
