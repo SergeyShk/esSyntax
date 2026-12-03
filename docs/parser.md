@@ -57,16 +57,17 @@ Read-only properties:
 { .metric-meta }
 
 ``` {.python .signature}
-parse_text(text, *, segmenter=None, analyzer=None)
+parse_text(text, *, segmenter=None, analyzer=None, probs=False)
 ```
 
-Splits the text into sentences, tokens and their words with the [anySeg](https://sergeyshk.github.io/anySeg/) segmenter (`del` is `de` + `el`), gives the words their lemma, part of speech and features in context with the [esMorph](https://sergeyshk.github.io/esMorph/) morphological analyzer, which also splits into words a token that the segmenter leaves whole (`pónganselo` is `pongan` + `se` + `lo`), and finds the head and the relation of every word. Returns an anySeg document (`anyseg.Document`) with the columns `lemma`, `upos`, `feats`, `head` and `deprel`: its words, sentences and CoNLL-U output are described in the [anySeg documentation](https://sergeyshk.github.io/anySeg/document/). The document keeps the multiword tokens; their words are parsed as the other words. The default segmenter and analyzer are created once per process, on the first call without your own, and shared by all parsers; your own - a segmenter with your abbreviations or an analyzer with your words, for example - are passed as parameters. The parser does not change the sentence boundaries of anySeg.
+Splits the text into sentences, tokens and their words with the [anySeg](https://sergeyshk.github.io/anySeg/) segmenter (`del` is `de` + `el`), gives the words their lemma, part of speech and features in context with the [esMorph](https://sergeyshk.github.io/esMorph/) morphological analyzer, which also splits into words a token that the segmenter leaves whole (`pónganselo` is `pongan` + `se` + `lo`), and finds the head and the relation of every word. Returns an anySeg document (`anyseg.Document`) with the columns `lemma`, `upos`, `feats`, `head` and `deprel`: its words, sentences and CoNLL-U output are described in the [anySeg documentation](https://sergeyshk.github.io/anySeg/document/). The document keeps the multiword tokens; their words are parsed as the other words. The default segmenter and analyzer are created once per process, on the first call without your own, and shared by all parsers; your own - a segmenter with your abbreviations or an analyzer with your words, for example - are passed as parameters. The parser does not change the sentence boundaries of anySeg. With `probs=True` it returns a pair: the document and the [probabilities](#probs) of its words, as `annotate` gives them.
 
 | Parameter | Type | Default | Description |
 | :-------- | :--- | :------ | :---------- |
 | `text` | `str` | - | The text |
 | `segmenter` | `anyseg.Segmenter` | `None` | A segmenter or an object with the `segment` method; by default `Segmenter("es")` |
 | `analyzer` | `esmorph.Analyzer` | `None` | A morphological analyzer or an object with the `annotate` method, which returns the annotated document or `None` if it filled the given one; by default `Analyzer()` |
+| `probs` | `bool` | `False` | Return the probabilities of the words too |
 
 Exceptions: `TypeError` - the text is not a string, the segmenter has no `segment` method, `segment` returned no document, the analyzer has no `annotate` method or `annotate` returned neither a document nor `None`; `ValueError` - the analyzer gave the words no parts of speech.
 
@@ -145,19 +146,20 @@ A word that esMorph does not know gets a guessed analysis - here a name, as the 
 { .metric-meta }
 
 ``` {.python .signature}
-annotate(document)
+annotate(document, *, probs=False)
 ```
 
-Fills the `head` and `deprel` columns of an anySeg document; the previous values are replaced. The parts of speech and features come from the `upos` and `feats` columns, so the document gets its morphology first, usually with `esmorph.Analyzer().annotate(document)`: it returns a new document when it splits a token into words, and that document is the one to parse. The words of multiword tokens are parsed as the other words. The document is an `anyseg.Document` or an object with the same interface: `column(name)`, `sentences` (a sentence has `words`, a word has `index`) and `set_columns`. The enhanced graph (the `deps` column) and the empty nodes of a CoNLL-U document are not changed. Parsing runs without the GIL.
+Fills the `head` and `deprel` columns of an anySeg document; the previous values are replaced. The parts of speech and features come from the `upos` and `feats` columns, so the document gets its morphology first, usually with `esmorph.Analyzer().annotate(document)`: it returns a new document when it splits a token into words, and that document is the one to parse. The words of multiword tokens are parsed as the other words. The document is an `anyseg.Document` or an object with the same interface: `column(name)`, `sentences` (a sentence has `words`, a word has `index`) and `set_columns`. The enhanced graph (the `deps` column) and the empty nodes of a CoNLL-U document are not changed. With `probs=True` it returns the [probabilities](#probs) of the head and the relation of every word of the document in order - a list of pairs `(head_prob, deprel_prob)`, and `None` otherwise. Parsing runs without the GIL.
 
 | Parameter | Type | Default | Description |
 | :-------- | :--- | :------ | :---------- |
 | `document` | `anyseg.Document` | - | The document with parts of speech and features |
+| `probs` | `bool` | `False` | Return the probabilities of the head and the relation of the words |
 
 Exceptions:
 
 - `ValueError` - a word has no part of speech, a part of speech is not one of the 17 UD parts of speech, or the sentences of the document do not follow each other over all its words;
-- `TypeError` - this is not a document (`parse_text` parses a text), a column of the document is not of strings, or a word number is not an integer.
+- `TypeError` - this is not a document (`parse_text` parses a text), a column of the document is not of strings, a word number is not an integer, or `probs` is not a bool.
 
 === "Code"
 
@@ -286,7 +288,7 @@ Exceptions: `ValueError` - a sentence is not three collections, their lengths di
 
 ## Probabilities { #probs }
 
-With `probs=True` every word has, besides its head and relation, two probabilities from the model: `head_prob` of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the [window](#tree) and the head given by building the tree), and `deprel_prob` of the relation given this head among the relations other than `root`; the `root` relation of the root is set by the [rule](#tree), and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.5 % of the words with `head_prob` from 0.99 (74 % of the words) and for 39 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean `head_prob` is 2.9 points above the share of right heads, and the mean product 3.0 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.4 points.
+With `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, and `--probs` of the command) every word has, besides its head and relation, two probabilities from the model: `head_prob` of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the [window](#tree) and the head given by building the tree), and `deprel_prob` of the relation given this head among the relations other than `root`; the `root` relation of the root is set by the [rule](#tree), and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.5 % of the words with `head_prob` from 0.99 (74 % of the words) and for 39 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean `head_prob` is 2.9 points above the share of right heads, and the mean product 3.0 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.4 points.
 
 === "Code"
 

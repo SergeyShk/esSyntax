@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
+    # esMorph and anySeg are raised by hand: another esMorph changes the input of the model
+    ignore:
+      - dependency-name: "esmorph"
+      - dependency-name: "anyseg"
     groups:
       python-dependencies:
         patterns: ["*"]
