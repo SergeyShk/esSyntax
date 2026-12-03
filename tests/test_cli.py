@@ -281,34 +281,49 @@ def test_conllu_untagged_multiword_tokens():
     assert [line.split("\t")[6] for line in lines[1:5]].count("0") == 1
 
 
-def test_conllu_errors(tmp_path):
+def test_conllu_errors(tmp_path, parser):
+    # A sentence that cannot be read is written as it is, the next ones and the other files are
+    # parsed
+    parsed = call("-i", "conllu", data=TAGGED.encode())[1]
+    bad = WORD + "\n2\tduerme\n\n"
     path = tmp_path / "broken.conllu"
-    path.write_text(TAGGED + WORD + "\n2\tduerme\n\n" + TAGGED, encoding="utf-8")
+    path.write_text(TAGGED + bad + TAGGED, encoding="utf-8")
     code, out, err = call("-iconllu", str(path), str(path))
-    assert code == 1
-    # The sentences before the error are parsed, the other files too
-    assert out.count("# sent_id = a\n") == 2
+    assert (code, out) == (1, (parsed + bad + parsed) * 2)
     message = f"essyntax: {path}: line 8: expected 10 tab-separated columns, got 2\n"
     assert err == message * 2
-    mixed = TAGGED + WORD.replace("\t_\t_\t_\t_\t_", "\t_\tPRON\t_\t_\t_") + "\n" + WORD + "\n\n"
-    code, out, err = call("-i", "conllu", data=mixed.encode())
-    assert (code, out.count("# sent_id = a\n")) == (1, 1)
+    mixed = WORD.replace("\t_\t_\t_\t_\t_", "\t_\tPRON\t_\t_\t_") + "\n" + WORD + "\n\n"
+    code, out, err = call("-i", "conllu", data=(TAGGED + mixed + TAGGED).encode())
+    assert (code, out) == (1, parsed + mixed + parsed)
     assert err == (
         "essyntax: -: line 8: the word has no part of speech, while other words of the sentence "
         "do\n"
     )
-    code, _, err = call("-i", "conllu", data=TAGGED.replace("VERB", "verb").encode())
-    assert code == 1
+    code, out, err = call("-i", "conllu", data=TAGGED.replace("VERB", "verb").encode())
+    assert (code, out) == (1, TAGGED.replace("VERB", "verb"))
     assert err.startswith("essyntax: -: line 5: unknown part of speech 'verb': expected")
+    # A wrong sentence with parts of speech among such ones: before and after it - parsing
+    wrong = TAGGED.replace("3\tlee", "4\tlee")
+    data = TAGGED + wrong + wrong + TAGGED + wrong + TAGGED
+    code, out, err = call("-i", "conllu", data=data.encode())
+    assert (code, out) == (1, parsed + wrong + wrong + parsed + wrong + parsed)
+    assert err == "".join(
+        f'essyntax: -: line {line}: expected word 3, got "4"\n' for line in (11, 17, 29)
+    )
     # Of two errors of a sentence the first by lines is reported
-    broken = "1\tElla\t_\tPRON\t_\t_\tz\t_\t_\t_\n2\tduerme\t_\tverb\t_\t_\t_\t_\t_\t_\n\n"
-    assert (
-        call("-i", "conllu", data=broken.encode())[2]
-        == 'essyntax: -: line 1: cannot read the head "z"\n'
+    broken = "x\tElla\t_\tPRON\t_\t_\t_\t_\t_\t_\n2\tduerme\t_\tverb\t_\t_\t_\t_\t_\t_\n\n"
+    assert call("-i", "conllu", data=broken.encode())[2] == (
+        'essyntax: -: line 1: expected word 1, got "x"\n'
     )
-    assert call("-i", "conllu", data=broken.replace("verb", "VERB").encode())[2] == (
-        'essyntax: -: line 1: cannot read the head "z"\n'
-    )
+
+
+def test_conllu_old_relations(parser):
+    # The earlier HEAD and DEPREL are replaced by parsing: their values are not checked
+    parsed = call("-i", "conllu", data=TAGGED.encode())[1]
+    lines = TAGGED.split("\n")
+    lines[2] = lines[2].replace("\t_\t_\t_\t_", "\tz\tanything at all\t_\t_")
+    lines[3] = lines[3].replace("\t_\t_\t_\t_", "\t7\troot\t_\t_")
+    assert call("-i", "conllu", data="\n".join(lines).encode()) == (0, parsed, "")
 
 
 @pytest.mark.parametrize(
@@ -316,7 +331,6 @@ def test_conllu_errors(tmp_path):
     [
         (WORD.replace("1\t", "x\t", 1) + "\n", 'line 1: expected word 1, got "x"'),
         (WORD.replace("1\t", "1.x\t", 1) + "\n", 'line 1: cannot read the ID "1.x"'),
-        ("1\tElla\t_\t_\t_\t_\tz\t_\t_\t_\n", 'line 1: cannot read the head "z"'),
         ("1-2" + WORD[1:] + "\n" + WORD + "\n", "line 1: a multiword token without all its words"),
         ("2-3" + WORD[1:] + "\n", "line 1: multiword token 2-3 does not start at word 1"),
         ("# newdoc\n", "line 1: a sentence without words"),
