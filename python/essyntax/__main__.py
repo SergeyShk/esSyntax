@@ -551,26 +551,25 @@ class Command:
     def _sent_id(self, match: re.Match[str]) -> str:
         return f"# sent_id = {int(match[1]) + self._sentences}"
 
-    def conllu(self, source: Input) -> None:
+    def conllu(self, source: Input, failed: Callable[[InputError], None]) -> None:
         """
         Parsing of CoNLL-U by sentences
 
         Description:
             The sentences are parsed in batches: all that is read before a read that may wait for
-            input; the result is the input with HEAD and DEPREL filled
+            input; the result is the input with HEAD and DEPREL filled. A sentence that cannot be
+            read is written as it is
 
         Arguments:
             source (Input): The input
-
-        Raises:
-            InputError: If a line of CoNLL-U is wrong; the sentences before it are parsed
+            failed (Callable[[InputError], None]): Gets the error of every such sentence
         """
         pending: list[Block] = []
         lines: list[str] = []
         start = 0
         for item in source.lines():
             if item is None:
-                self._blocks(pending)
+                self._blocks(pending, failed)
                 pending.clear()
                 continue
             number, line = item
@@ -582,50 +581,66 @@ class Command:
                 lines = []
         if lines:
             pending.append(Block(start, lines))
-        self._blocks(pending)
+        self._blocks(pending, failed)
 
-    def _blocks(self, blocks: list[Block]) -> None:
-        error = None
-        for index, block in enumerate(blocks):
+    def _blocks(self, blocks: list[Block], failed: Callable[[InputError], None]) -> None:
+        run: list[Block] = []
+        for block in blocks:
             error = block.check()
             if error is not None:
+                self._run(run, failed)
+                run = []
                 # An error in the lines of the same sentence higher in the file comes first
                 try:
                     anyseg.read_conllu(_join([block]))
                 except ValueError as found:
                     _, earlier = _locate([block], found)
                     error = earlier if earlier.line < error.line else error
-                blocks = blocks[:index]
-                break
-        run: list[Block] = []
-        for block in blocks:
+                self._skip(block, error, failed)
+                continue
             if run and run[0].tagged != block.tagged:
-                self._run(run)
+                self._run(run, failed)
                 run = []
             run.append(block)
-        self._run(run)
-        if error is not None:
-            raise error
+        self._run(run, failed)
 
-    def _run(self, blocks: list[Block]) -> None:
-        if not blocks:
+    def _run(self, blocks: list[Block], failed: Callable[[InputError], None]) -> None:
+        while blocks:
+            try:
+                documents = anyseg.read_conllu(_join(blocks))
+            except ValueError as error:
+                # The sentences before the wrong one are read, those after it are read again
+                index, failure = _locate(blocks, error)
+                self._run(blocks[:index], failed)
+                self._skip(blocks[index], failure, failed)
+                blocks = blocks[index + 1 :]
+                continue
+            for document in documents:
+                if not blocks[0].tagged:
+                    document = self.analyzer.annotate(document)
+                self.parser.annotate(document)
+                self.output.write(document.to_conllu())
             return
-        try:
-            documents = anyseg.read_conllu(_join(blocks))
-        except ValueError as error:
-            index, failure = _locate(blocks, error)
-            self._run(blocks[:index])
-            raise failure from None
-        for document in documents:
-            if not blocks[0].tagged:
-                document = self.analyzer.annotate(document)
-            self.parser.annotate(document)
-            self.output.write(document.to_conllu())
+
+    def _skip(self, block: Block, error: InputError, failed: Callable[[InputError], None]) -> None:
+        """A sentence that cannot be read: to the output as it is, the error to failed"""
+        self.output.write("\n".join(block.lines) + "\n\n")
+        failed(error)
 
 
 def _join(blocks: list[Block]) -> str:
-    """The text of CoNLL-U of the sentences: each and a blank line after it"""
-    return "".join("\n".join(block.lines) + "\n\n" for block in blocks)
+    """The text of CoNLL-U of the sentences: each and a blank line after it, without HEAD and
+    DEPREL"""
+    return "".join("\n".join(map(_unparsed, block.lines)) + "\n\n" for block in blocks)
+
+
+def _unparsed(line: str) -> str:
+    """A word line without HEAD and DEPREL; other lines as they are"""
+    fields = line.split("\t")
+    if len(fields) != 10 or not fields[0].isdigit():
+        return line
+    fields[6] = fields[7] = "_"
+    return "\t".join(fields)
 
 
 def _locate(blocks: list[Block], error: ValueError) -> tuple[int, InputError]:
@@ -726,6 +741,13 @@ def _process(
     command: Command, file: str, stdin: _Raw | None, conllu: bool, report: Callable[[str], None]
 ) -> int:
     """Parsing of one file; the exit code: 0 or 1"""
+    errors = 0
+
+    def failed(error: InputError) -> None:
+        nonlocal errors
+        errors += 1
+        report(f"{file}: line {error.line}: {error.message}")
+
     try:
         with contextlib.ExitStack() as stack:
             if file == "-":
@@ -734,14 +756,11 @@ def _process(
                 raw = stack.enter_context(open(file, "rb", buffering=0))
             source = Input(raw, command.output.flush)
             if conllu:
-                command.conllu(source)
+                command.conllu(source, failed)
             else:
                 command.text(source)
     except EncodingError as error:
         report(f"{file}: the file is not in UTF-8 (line {error.line})")
-        return 1
-    except InputError as error:
-        report(f"{file}: line {error.line}: {error.message}")
         return 1
     except OSError as error:
         report(f"{file}: {_describe(error, file)}")
@@ -751,7 +770,7 @@ def _process(
             f"{file}: line {source.invalid}: not UTF-8, the wrong bytes are replaced with U+FFFD"
         )
         return 1
-    return 0
+    return 1 if errors else 0
 
 
 class _Empty:
