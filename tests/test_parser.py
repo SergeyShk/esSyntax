@@ -163,6 +163,12 @@ def test_probs_type(parser):
         with pytest.raises(TypeError, match="probs must be a bool"):
             parser.parse_many([(WORDS, UPOS, FEATS)], probs=value)
     assert parser.parse(WORDS, UPOS, FEATS, probs=False) == parser.parse(WORDS, UPOS, FEATS)
+    document = parser.parse_text("La niña lee un libro.")
+    for value in (1, "yes"):
+        with pytest.raises(TypeError, match="probs must be a bool"):
+            parser.annotate(document, probs=value)
+        with pytest.raises(TypeError, match="probs must be a bool"):
+            parser.parse_text("La niña lee un libro.", probs=value)
 
 
 def test_parse_many_matches_parse(parser):
@@ -390,6 +396,26 @@ def test_annotate_index_kinds(parser):
             parser.annotate(document)
 
 
+def test_annotate_probs(parser):
+    # The probabilities of the words of a document are those of parse_many over its sentences
+    document = Analyzer().annotate(Segmenter("es").segment("La niña lee un libro. ¡Hola!"))
+    assert parser.annotate(document) is None
+    probs = parser.annotate(document, probs=True)
+    assert document.column("head") == [2, 3, 0, 5, 3, 3, 2, 0, 2]
+    sentences = [
+        (
+            [word.form for word in sentence.words],
+            [word.upos for word in sentence.words],
+            [word.feats for word in sentence.words],
+        )
+        for sentence in document.sentences
+    ]
+    scored = parser.parse_many(sentences, probs=True)
+    assert probs == [(head, deprel) for sentence in scored for _, _, head, deprel in sentence]
+    assert all(isinstance(value, float) for pair in probs for value in pair)
+    assert parser.annotate(Segmenter("es").segment(""), probs=True) == []
+
+
 def test_parse_text(parser):
     document = parser.parse_text("La niña lee un libro.")
     assert isinstance(document, Document)
@@ -403,6 +429,12 @@ def test_parse_text(parser):
     ]
     with pytest.raises(TypeError, match="The text must be a string, not bytes"):
         parser.parse_text(b"text")
+    scored, probs = parser.parse_text("La niña lee un libro.", probs=True)
+    assert scored.to_conllu() == document.to_conllu()
+    assert probs == parser.annotate(document, probs=True)
+    assert parser.parse_text("La niña lee un libro.", probs=False).to_conllu() == (
+        document.to_conllu()
+    )
 
 
 def test_parse_text_multiword_tokens(parser):

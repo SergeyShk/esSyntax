@@ -458,6 +458,117 @@ impl Parser {
         });
         PyList::new(py, items.collect::<PyResult<Vec<_>>>()?)
     }
+
+    /// The parsing of a document (`annotate`): with `probs` also the probabilities of the head and
+    /// the relation of its words
+    fn annotate_document<'py>(
+        &self,
+        py: Python<'py>,
+        document: &Bound<'py, PyAny>,
+        probs: bool,
+    ) -> PyResult<Option<Bound<'py, PyList>>> {
+        if document.is_instance_of::<PyString>() {
+            return Err(PyTypeError::new_err(
+                "Expected an anySeg document, not a string: parse_text parses text",
+            ));
+        }
+        if !document.hasattr(intern!(py, "column"))?
+            || !document.hasattr(intern!(py, "set_columns"))?
+        {
+            return Err(type_error(
+                "Expected an anySeg document or an object with column, sentences and set_columns",
+                document,
+            ));
+        }
+        let column = |name: &str| document.call_method1(intern!(py, "column"), (name,));
+        let forms = strings(&column("form")?, "form", None)?;
+        // The column is read once: column may return a generator
+        let upos = strings(&column("upos")?, "upos", Some(""))?;
+        if upos.iter().any(|tag| tag.is_empty() || tag == "_") {
+            return Err(PyValueError::new_err(
+                "The words of the document have no parts of speech: annotate it first, for \
+                 example document = esmorph.Analyzer().annotate(document)",
+            ));
+        }
+        check_upos(&upos, None)?;
+        let feats = feats(&column("feats")?)?;
+        if upos.len() != forms.len() || feats.len() != forms.len() {
+            return Err(PyValueError::new_err(format!(
+                "The columns of the document have different lengths: form {}, upos {}, feats {}",
+                forms.len(),
+                upos.len(),
+                feats.len()
+            )));
+        }
+        // The sentences follow each other and cover all the words
+        let unordered = || {
+            PyValueError::new_err(
+                "The sentences of the document do not follow each other over all its words",
+            )
+        };
+        let mut sentences = Vec::new();
+        let mut next = 0;
+        let all = document.getattr(intern!(py, "sentences"))?;
+        let all = (all.try_iter())
+            .map_err(|_| type_error("The sentences of the document must be a collection", &all))?;
+        for sentence in all {
+            let words = sentence?.getattr(intern!(py, "words"))?;
+            let words = words
+                .try_iter()
+                .map_err(|_| type_error("The words of a sentence must be a collection", &words))?;
+            let (mut start, mut count) = (next, 0);
+            for word in words {
+                if count == 0 {
+                    let index = word?.getattr(intern!(py, "index"))?;
+                    // An integer out of range is a number beyond the document, not a type error
+                    start = match index.extract::<isize>() {
+                        Ok(index) => usize::try_from(index).map_err(|_| unordered())?,
+                        Err(err) if err.is_instance_of::<PyOverflowError>(py) => {
+                            return Err(unordered());
+                        }
+                        Err(_) => {
+                            return Err(type_error(
+                                "The index of a word must be an integer",
+                                &index,
+                            ));
+                        }
+                    };
+                }
+                count += 1;
+            }
+            if start != next || start + count > forms.len() {
+                return Err(unordered());
+            }
+            let range = start..start + count;
+            sentences.push((
+                forms[range.clone()].to_vec(),
+                upos[range.clone()].to_vec(),
+                feats[range].to_vec(),
+            ));
+            next = start + count;
+        }
+        if next != forms.len() {
+            return Err(unordered());
+        }
+        let (mut heads, mut deprels, mut found) = (Vec::new(), Vec::new(), Vec::new());
+        for relations in parse_all(py, &self.parser, &sentences)? {
+            for relation in relations {
+                heads.push(relation.head);
+                deprels.push(self.relations[relation.label].clone_ref(py));
+                if probs {
+                    found.push((
+                        f64::from(relation.head_prob),
+                        f64::from(relation.deprel_prob),
+                    ));
+                }
+            }
+        }
+        let columns = PyDict::new(py);
+        columns.set_item("head", heads)?;
+        columns.set_item("deprel", deprels)?;
+        document.call_method(intern!(py, "set_columns"), (), Some(&columns))?;
+        probs.then(|| PyList::new(py, found)).transpose()
+    }
 }
 
 #[pymethods]
@@ -690,13 +801,19 @@ impl Parser {
     ///
     /// Arguments:
     ///     document (anyseg.Document): The document
+    ///     probs (bool): Return the probabilities of the head and the relation by the model, as
+    ///         parse gives them
+    ///
+    /// Returns:
+    ///     list[tuple[float, float]] | None: With probs, the probabilities of the head and the
+    ///         relation of every word of the document in order, else None
     ///
     /// Raises:
     ///     ValueError: If a word has no part of speech, a part of speech is not one of the 17 UD
     ///         parts of speech or the sentences of the document do not follow each other over all
     ///         its words
-    ///     TypeError: If it is not a document, a column of the document is not of strings or the
-    ///         index of a word is not an integer
+    ///     TypeError: If it is not a document, a column of the document is not of strings, the
+    ///         index of a word is not an integer or probs is not a bool
     ///
     /// Example:
     ///     >>> from anyseg import Segmenter
@@ -705,102 +822,20 @@ impl Parser {
     ///     >>> Parser().annotate(document)
     ///     >>> [(word.form, word.head, word.deprel) for word in document.words]
     ///     [('La', 2, 'det'), ('niña', 3, 'nsubj'), ('lee', 0, 'root'), ('un', 5, 'det'), ('libro', 3, 'obj'), ('.', 3, 'punct')]
-    fn annotate(&self, py: Python<'_>, document: &Bound<'_, PyAny>) -> PyResult<()> {
-        if document.is_instance_of::<PyString>() {
-            return Err(PyTypeError::new_err(
-                "Expected an anySeg document, not a string: parse_text parses text",
-            ));
-        }
-        if !document.hasattr(intern!(py, "column"))?
-            || !document.hasattr(intern!(py, "set_columns"))?
-        {
-            return Err(type_error(
-                "Expected an anySeg document or an object with column, sentences and set_columns",
-                document,
-            ));
-        }
-        let column = |name: &str| document.call_method1(intern!(py, "column"), (name,));
-        let forms = strings(&column("form")?, "form", None)?;
-        // The column is read once: column may return a generator
-        let upos = strings(&column("upos")?, "upos", Some(""))?;
-        if upos.iter().any(|tag| tag.is_empty() || tag == "_") {
-            return Err(PyValueError::new_err(
-                "The words of the document have no parts of speech: annotate it first, for \
-                 example document = esmorph.Analyzer().annotate(document)",
-            ));
-        }
-        check_upos(&upos, None)?;
-        let feats = feats(&column("feats")?)?;
-        if upos.len() != forms.len() || feats.len() != forms.len() {
-            return Err(PyValueError::new_err(format!(
-                "The columns of the document have different lengths: form {}, upos {}, feats {}",
-                forms.len(),
-                upos.len(),
-                feats.len()
-            )));
-        }
-        // The sentences follow each other and cover all the words
-        let unordered = || {
-            PyValueError::new_err(
-                "The sentences of the document do not follow each other over all its words",
-            )
-        };
-        let mut sentences = Vec::new();
-        let mut next = 0;
-        let all = document.getattr(intern!(py, "sentences"))?;
-        let all = (all.try_iter())
-            .map_err(|_| type_error("The sentences of the document must be a collection", &all))?;
-        for sentence in all {
-            let words = sentence?.getattr(intern!(py, "words"))?;
-            let words = words
-                .try_iter()
-                .map_err(|_| type_error("The words of a sentence must be a collection", &words))?;
-            let (mut start, mut count) = (next, 0);
-            for word in words {
-                if count == 0 {
-                    let index = word?.getattr(intern!(py, "index"))?;
-                    // An integer out of range is a number beyond the document, not a type error
-                    start = match index.extract::<isize>() {
-                        Ok(index) => usize::try_from(index).map_err(|_| unordered())?,
-                        Err(err) if err.is_instance_of::<PyOverflowError>(py) => {
-                            return Err(unordered());
-                        }
-                        Err(_) => {
-                            return Err(type_error(
-                                "The index of a word must be an integer",
-                                &index,
-                            ));
-                        }
-                    };
-                }
-                count += 1;
-            }
-            if start != next || start + count > forms.len() {
-                return Err(unordered());
-            }
-            let range = start..start + count;
-            sentences.push((
-                forms[range.clone()].to_vec(),
-                upos[range.clone()].to_vec(),
-                feats[range].to_vec(),
-            ));
-            next = start + count;
-        }
-        if next != forms.len() {
-            return Err(unordered());
-        }
-        let (mut heads, mut deprels) = (Vec::new(), Vec::new());
-        for relations in parse_all(py, &self.parser, &sentences)? {
-            for relation in relations {
-                heads.push(relation.head);
-                deprels.push(self.relations[relation.label].clone_ref(py));
-            }
-        }
-        let columns = PyDict::new(py);
-        columns.set_item("head", heads)?;
-        columns.set_item("deprel", deprels)?;
-        document.call_method(intern!(py, "set_columns"), (), Some(&columns))?;
-        Ok(())
+    ///     >>> [round(head, 2) for head, _ in Parser().annotate(document, probs=True)]
+    ///     [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    #[pyo3(
+        signature = (document, *, probs = None),
+        text_signature = "($self, document, *, probs=False)"
+    )]
+    fn annotate<'py>(
+        &self,
+        py: Python<'py>,
+        document: &Bound<'py, PyAny>,
+        probs: Option<&Bound<'py, PyAny>>,
+    ) -> PyResult<Option<Bound<'py, PyList>>> {
+        let probs = flag(probs, "probs")?;
+        self.annotate_document(py, document, probs)
     }
 
     /// Parsing of a text
@@ -821,28 +856,39 @@ impl Parser {
     ///     analyzer (esmorph.Analyzer | None): esMorph morphological analyzer or an object with
     ///         the method annotate, which returns the annotated document or None if it filled the
     ///         given one; None - Analyzer()
+    ///     probs (bool): Return also the probabilities of the head and the relation of the words,
+    ///         as annotate gives them
     ///
     /// Returns:
-    ///     anyseg.Document: The document with the columns lemma, upos, feats, head and deprel
+    ///     anyseg.Document | tuple[anyseg.Document, list[tuple[float, float]]]: The document with
+    ///         the columns lemma, upos, feats, head and deprel; with probs, also the probabilities
     ///
     /// Raises:
     ///     TypeError: If the text is not a string, the segmenter has no segment, segment does not
-    ///         return a document, the analyzer has no annotate or annotate returns something else
-    ///         than a document or None
+    ///         return a document, the analyzer has no annotate, annotate returns something else
+    ///         than a document or None, or probs is not a bool
     ///     ValueError: If the analyzer did not give the words their parts of speech
     ///
     /// Example:
     ///     >>> document = Parser().parse_text("Salió del cine.")
     ///     >>> [(word.form, word.upos, word.head, word.deprel) for word in document.words]
     ///     [('Salió', 'VERB', 0, 'root'), ('de', 'ADP', 4, 'case'), ('el', 'DET', 4, 'det'), ('cine', 'NOUN', 1, 'obl'), ('.', 'PUNCT', 1, 'punct')]
-    #[pyo3(signature = (text, *, segmenter = None, analyzer = None))]
+    ///     >>> document, probs = Parser().parse_text("Salió del cine.", probs=True)
+    ///     >>> len(probs) == len(document.words)
+    ///     True
+    #[pyo3(
+        signature = (text, *, segmenter = None, analyzer = None, probs = None),
+        text_signature = "($self, text, *, segmenter=None, analyzer=None, probs=False)"
+    )]
     fn parse_text<'py>(
         &self,
         py: Python<'py>,
         text: &Bound<'py, PyAny>,
         segmenter: Option<Bound<'py, PyAny>>,
         analyzer: Option<Bound<'py, PyAny>>,
+        probs: Option<&Bound<'py, PyAny>>,
     ) -> PyResult<Bound<'py, PyAny>> {
+        let probs = flag(probs, "probs")?;
         if !text.is_instance_of::<PyString>() {
             return Err(type_error("The text must be a string", text));
         }
@@ -891,8 +937,10 @@ impl Parser {
                 &annotated,
             ));
         };
-        self.annotate(py, &document)?;
-        Ok(document)
+        match self.annotate_document(py, &document, probs)? {
+            Some(found) => (document, found).into_bound_py_any(py),
+            None => Ok(document),
+        }
     }
 }
 

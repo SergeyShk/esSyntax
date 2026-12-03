@@ -547,10 +547,60 @@ def test_model_option(tmp_path, monkeypatch):
     assert call("./ningún.txt") == (1, "", "essyntax: ./ningún.txt: no such file\n")
 
 
+def without_probs(conllu):
+    """CoNLL-U without HeadProb and DeprelProb in MISC and the probabilities of the words in order"""
+    lines, probs = [], []
+    for line in conllu.split("\n"):
+        fields = line.split("\t")
+        if len(fields) == 10 and fields[0].isdigit():
+            values = fields[9].split("|")
+            assert "_" not in values, line
+            head, deprel = values[-2:]
+            assert re.fullmatch(r"HeadProb=[01]\.\d{4}", head), line
+            assert re.fullmatch(r"DeprelProb=[01]\.\d{4}", deprel), line
+            probs.append((float(head.partition("=")[2]), float(deprel.partition("=")[2])))
+            fields[9] = "|".join(values[:-2]) or "_"
+            line = "\t".join(fields)
+        lines.append(line)
+    return "\n".join(lines), probs
+
+
+def test_probs(parser, tmp_path):
+    # The probabilities go to the MISC of every word after what is there; the rest is as without
+    # them
+    code, out, err = call("--probs", data=TEXT.encode())
+    plain, probs = without_probs(out)
+    assert (code, plain, err) == (0, call(data=TEXT.encode())[1], "")
+    assert "SpaceAfter=No|HeadProb=" in out
+    document = parser.parse_text(TEXT)
+    expected = parser.annotate(document, probs=True)
+    assert probs == [(round(head, 4), round(deprel, 4)) for head, deprel in expected]
+    # A paragraph in pieces: the spaces after the last token of a piece keep its probabilities
+    path = tmp_path / "lines.txt"
+    path.write_text("  El niño lee un libro.\n" * 11000, encoding="utf-8")
+    code, out, err = call("--probs", str(path))
+    assert (code, without_probs(out)[0], err) == (0, call(str(path))[1], "")
+    # The CoNLL-U input; a wrong sentence is as it is, without probabilities
+    bad = WORD + "\n2\tduerme\n\n"
+    code, out, _ = call("-i", "conllu", "--probs", data=(TAGGED + bad + TAGGED).encode())
+    plain, probs = without_probs(out.replace(bad, ""))
+    assert (code, plain) == (1, call("-i", "conllu", data=(TAGGED * 2).encode())[1])
+    assert bad in out and len(probs) == 6
+    # Parsing the output again replaces the probabilities, as the heads and the relations, and
+    # without --probs removes them
+    probs_out = call("--probs", data=TEXT.encode())[1]
+    assert call("-i", "conllu", "--probs", data=probs_out.encode()) == (0, probs_out, "")
+    assert (
+        call("-i", "conllu", data=probs_out.encode())[1]
+        == call("-i", "conllu", data=call(data=TEXT.encode())[1].encode())[1]
+    )
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [
         (["--format", "xml"], "unknown option --format"),
+        (["--probs=1"], "unknown option --probs=1"),
         (["-i", "tokens"], "unknown input tokens, expected one of: text, conllu"),
         (["--model"], "option --model needs a value"),
         (["-hx"], "unknown option -hx"),

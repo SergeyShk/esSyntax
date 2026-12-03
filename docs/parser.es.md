@@ -57,16 +57,17 @@ Propiedades de solo lectura:
 { .metric-meta }
 
 ``` {.python .signature}
-parse_text(text, *, segmenter=None, analyzer=None)
+parse_text(text, *, segmenter=None, analyzer=None, probs=False)
 ```
 
-Divide el texto en oraciones, tokens y sus palabras con el segmentador [anySeg](https://sergeyshk.github.io/anySeg/) (`del` es `de` + `el`), da a las palabras su lema, categoría gramatical y rasgos en contexto con el analizador morfológico [esMorph](https://sergeyshk.github.io/esMorph/es/), que además divide en palabras un token que el segmentador deja entero (`pónganselo` es `pongan` + `se` + `lo`), y encuentra el núcleo y la relación de cada palabra. Devuelve un documento de anySeg (`anyseg.Document`) con las columnas `lemma`, `upos`, `feats`, `head` y `deprel`: sus palabras, oraciones y su salida en CoNLL-U se describen en la [documentación de anySeg](https://sergeyshk.github.io/anySeg/document/). El documento conserva los tokens multipalabra; sus palabras se analizan como las demás. El segmentador y el analizador por defecto se crean una vez por proceso, en la primera llamada sin los propios, y los comparten todos los analizadores; los propios - un segmentador con sus abreviaturas o un analizador con sus palabras, por ejemplo - se pasan como parámetros. El analizador no cambia los límites de las oraciones de anySeg.
+Divide el texto en oraciones, tokens y sus palabras con el segmentador [anySeg](https://sergeyshk.github.io/anySeg/) (`del` es `de` + `el`), da a las palabras su lema, categoría gramatical y rasgos en contexto con el analizador morfológico [esMorph](https://sergeyshk.github.io/esMorph/es/), que además divide en palabras un token que el segmentador deja entero (`pónganselo` es `pongan` + `se` + `lo`), y encuentra el núcleo y la relación de cada palabra. Devuelve un documento de anySeg (`anyseg.Document`) con las columnas `lemma`, `upos`, `feats`, `head` y `deprel`: sus palabras, oraciones y su salida en CoNLL-U se describen en la [documentación de anySeg](https://sergeyshk.github.io/anySeg/document/). El documento conserva los tokens multipalabra; sus palabras se analizan como las demás. El segmentador y el analizador por defecto se crean una vez por proceso, en la primera llamada sin los propios, y los comparten todos los analizadores; los propios - un segmentador con sus abreviaturas o un analizador con sus palabras, por ejemplo - se pasan como parámetros. El analizador no cambia los límites de las oraciones de anySeg. Con `probs=True` devuelve un par: el documento y las [probabilidades](#probs) de sus palabras, como las da `annotate`.
 
 | Parámetro | Tipo | Por defecto | Descripción |
 | :-------- | :--- | :---------- | :---------- |
 | `text` | `str` | - | El texto |
 | `segmenter` | `anyseg.Segmenter` | `None` | Un segmentador o un objeto con el método `segment`; por defecto, `Segmenter("es")` |
 | `analyzer` | `esmorph.Analyzer` | `None` | Un analizador morfológico o un objeto con el método `annotate`, que devuelve el documento anotado o `None` si rellenó el dado; por defecto, `Analyzer()` |
+| `probs` | `bool` | `False` | Devolver también las probabilidades de las palabras |
 
 Excepciones: `TypeError` - el texto no es una cadena, el segmentador no tiene el método `segment`, `segment` no devolvió un documento, el analizador no tiene el método `annotate` o `annotate` no devolvió ni un documento ni `None`; `ValueError` - el analizador no dio categorías gramaticales a las palabras.
 
@@ -145,19 +146,20 @@ Una palabra que esMorph no conoce recibe un análisis estimado - aquí un nombre
 { .metric-meta }
 
 ``` {.python .signature}
-annotate(document)
+annotate(document, *, probs=False)
 ```
 
-Rellena las columnas `head` y `deprel` de un documento de anySeg; los valores anteriores se sustituyen. Las categorías gramaticales y los rasgos se toman de las columnas `upos` y `feats`, así que antes el documento recibe su morfología, normalmente con `esmorph.Analyzer().annotate(document)`: devuelve un documento nuevo cuando divide un token en palabras, y es ese documento el que se analiza. Las palabras de los tokens multipalabra se analizan como las demás. El documento es un `anyseg.Document` o un objeto con la misma interfaz: `column(name)`, `sentences` (una oración tiene `words`, una palabra tiene `index`) y `set_columns`. El grafo mejorado (la columna `deps`) y los nodos vacíos de un documento CoNLL-U no cambian. El análisis se hace sin el GIL.
+Rellena las columnas `head` y `deprel` de un documento de anySeg; los valores anteriores se sustituyen. Las categorías gramaticales y los rasgos se toman de las columnas `upos` y `feats`, así que antes el documento recibe su morfología, normalmente con `esmorph.Analyzer().annotate(document)`: devuelve un documento nuevo cuando divide un token en palabras, y es ese documento el que se analiza. Las palabras de los tokens multipalabra se analizan como las demás. El documento es un `anyseg.Document` o un objeto con la misma interfaz: `column(name)`, `sentences` (una oración tiene `words`, una palabra tiene `index`) y `set_columns`. El grafo mejorado (la columna `deps`) y los nodos vacíos de un documento CoNLL-U no cambian. Con `probs=True` devuelve las [probabilidades](#probs) del núcleo y de la relación de cada palabra del documento en orden - una lista de pares `(head_prob, deprel_prob)`, y `None` en otro caso. El análisis se hace sin el GIL.
 
 | Parámetro | Tipo | Por defecto | Descripción |
 | :-------- | :--- | :---------- | :---------- |
 | `document` | `anyseg.Document` | - | El documento con categorías gramaticales y rasgos |
+| `probs` | `bool` | `False` | Devolver las probabilidades del núcleo y de la relación de las palabras |
 
 Excepciones:
 
 - `ValueError` - una palabra no tiene categoría gramatical, una categoría no es una de las 17 categorías de UD, o las oraciones del documento no se suceden a lo largo de todas sus palabras;
-- `TypeError` - no es un documento (`parse_text` analiza un texto), una columna del documento no es de cadenas, o el número de una palabra no es un entero.
+- `TypeError` - no es un documento (`parse_text` analiza un texto), una columna del documento no es de cadenas, el número de una palabra no es un entero, o `probs` no es un bool.
 
 === "Código"
 
@@ -286,7 +288,7 @@ Excepciones: `ValueError` - una oración no son tres colecciones, sus longitudes
 
 ## Probabilidades { #probs }
 
-Con `probs=True` cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.5 % de las palabras con `head_prob` desde 0.99 (el 74 % de las palabras) y en el 39 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.9 puntos por encima de la proporción de núcleos correctos, y la media del producto 3.0 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.4 puntos.
+Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` del comando) cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.5 % de las palabras con `head_prob` desde 0.99 (el 74 % de las palabras) y en el 39 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.9 puntos por encima de la proporción de núcleos correctos, y la media del producto 3.0 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.4 puntos.
 
 === "Código"
 

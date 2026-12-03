@@ -50,6 +50,8 @@ Options:
                              sentence without parts of speech first
   -m, --model FILE         esSyntax model file (default: the model of the package)
   -o, --output FILE        write the result to a file
+      --probs              add to the MISC of the words the probabilities of the head and the
+                           relation by the model: HeadProb and DeprelProb
   -h, --help               show this help and exit
   -V, --version            show the versions of esSyntax, anySeg and esMorph and exit
 """
@@ -107,6 +109,7 @@ class Options:
     model: str | None
     output: str | None
     files: list[str]
+    probs: bool = False
 
 
 def parse_args(args: Sequence[str]) -> Options | str:
@@ -122,7 +125,7 @@ def parse_args(args: Sequence[str]) -> Options | str:
     Raises:
         UsageError: If an option is unknown, has no value or a wrong one
     """
-    conllu, model, output, files = False, None, None, []
+    conllu, model, output, files, probs = False, None, None, [], False
     options = True
     rest = iter(args)
     for arg in rest:
@@ -136,11 +139,14 @@ def parse_args(args: Sequence[str]) -> Options | str:
             name, inline = arg[:2], arg[2:]
         else:
             name, inline = arg, None
-        if name in {"--", "-h", "--help", "-V", "--version"}:
+        if name in {"--", "-h", "--help", "-V", "--version", "--probs"}:
             if inline is not None:
                 raise UsageError(f"unknown option {arg}")
             if name == "--":
                 options = False
+                continue
+            if name == "--probs":
+                probs = True
                 continue
             return "help" if name in {"-h", "--help"} else "version"
         if name not in {"-i", "--input", "-m", "--model", "-o", "--output"}:
@@ -156,7 +162,7 @@ def parse_args(args: Sequence[str]) -> Options | str:
             model = value
         else:
             output = None if value == "-" else value
-    return Options(conllu, model, output, files)
+    return Options(conllu, model, output, files, probs)
 
 
 class Input:
@@ -485,11 +491,13 @@ class Command:
     Arguments:
         parser (Parser): The dependency parser
         output (Output): The output of the result
+        probs (bool): Add the probabilities of the head and the relation to the MISC of the words
     """
 
-    def __init__(self, parser: Parser, output: Output) -> None:
+    def __init__(self, parser: Parser, output: Output, probs: bool = False) -> None:
         self.parser = parser
         self.output = output
+        self.probs = probs
         self.segmenter = anyseg.Segmenter("es")
         self._analyzer: esmorph.Analyzer | None = None
         self._sentences = 0
@@ -517,15 +525,15 @@ class Command:
         """
         stream = self.segmenter.stream(source)
         newdoc = True
-        # A piece at the end of the input whose paragraph may go on: its CoNLL-U and the spaces after
-        # its last token
-        held: tuple[str, str] | None = None
+        # A piece at the end of the input whose paragraph may go on: its CoNLL-U, the spaces after
+        # its last token and the probabilities of its words
+        held: tuple[str, str, list[tuple[float, float]] | None] | None = None
         for segmented in stream:
             if not segmented.sentences:
                 continue
             # esMorph returns a new document when it splits a token into words
             document = self.analyzer.annotate(segmented)
-            self.parser.annotate(document)
+            probs = self.parser.annotate(document, probs=self.probs)
             conllu = document.to_conllu().removeprefix("# newdoc\n")
             continued = stream.continued
             if continued:
@@ -535,18 +543,23 @@ class Command:
             if newdoc:
                 conllu, newdoc = "# newdoc\n" + conllu, False
             if held is not None:
-                self.output.write(_spaces_after(*held) if continued else held[0])
+                piece, spaces, found = held
+                self._write(_spaces_after(piece, spaces) if continued else piece, found)
             held = None
             tail = document.text[document.tokens[-1].end :]
             if _ends_paragraph(tail):
-                self.output.write(conllu)
+                self._write(conllu, probs)
             elif not source.ended:
                 # Only a piece cut by its length goes out before the end of its paragraph
-                self.output.write(_spaces_after(conllu, tail))
+                self._write(_spaces_after(conllu, tail), probs)
             else:
-                held = conllu, tail
+                held = conllu, tail, probs
         if held is not None:
-            self.output.write(held[0])
+            self._write(held[0], held[2])
+
+    def _write(self, conllu: str, probs: list[tuple[float, float]] | None) -> None:
+        """CoNLL-U to the output, with the probabilities after the other values of MISC"""
+        self.output.write(_with_probs(conllu, probs))
 
     def _sent_id(self, match: re.Match[str]) -> str:
         return f"# sent_id = {int(match[1]) + self._sentences}"
@@ -618,14 +631,31 @@ class Command:
             for document in documents:
                 if not blocks[0].tagged:
                     document = self.analyzer.annotate(document)
-                self.parser.annotate(document)
-                self.output.write(document.to_conllu())
+                probs = self.parser.annotate(document, probs=self.probs)
+                self._write(document.to_conllu(), probs)
             return
 
     def _skip(self, block: Block, error: InputError, failed: Callable[[InputError], None]) -> None:
         """A sentence that cannot be read: to the output as it is, the error to failed"""
         self.output.write("\n".join(block.lines) + "\n\n")
         failed(error)
+
+
+def _with_probs(conllu: str, probs: list[tuple[float, float]] | None) -> str:
+    """The CoNLL-U of a document with the probabilities of the head and the relation in the MISC of
+    its words in order"""
+    if probs is None:
+        return conllu
+    found = iter(probs)
+    lines = conllu.split("\n")
+    for index, line in enumerate(lines):
+        fields = line.split("\t")
+        if len(fields) == 10 and fields[0].isdigit():
+            head, deprel = next(found)
+            values = f"HeadProb={head:.4f}|DeprelProb={deprel:.4f}"
+            fields[9] = values if fields[9] == "_" else f"{fields[9]}|{values}"
+            lines[index] = "\t".join(fields)
+    return "\n".join(lines)
 
 
 def _join(blocks: list[Block]) -> str:
@@ -635,11 +665,16 @@ def _join(blocks: list[Block]) -> str:
 
 
 def _unparsed(line: str) -> str:
-    """A word line without HEAD and DEPREL; other lines as they are"""
+    """A word line without HEAD, DEPREL and the probabilities of the command in MISC; other lines
+    as they are"""
     fields = line.split("\t")
     if len(fields) != 10 or not fields[0].isdigit():
         return line
     fields[6] = fields[7] = "_"
+    own = ("HeadProb=", "DeprelProb=")
+    fields[9] = (
+        "|".join(value for value in fields[9].split("|") if not value.startswith(own)) or "_"
+    )
     return "\t".join(fields)
 
 
@@ -722,7 +757,7 @@ def run(args: Sequence[str], stdin: _Raw | None, stdout: BinaryIO | None, stderr
     if opened is None:
         return 1
     output = Output(opened, interactive=options.output is None and _isatty(opened))
-    command = Command(parser, output)
+    command = Command(parser, output, options.probs)
     code = 0
     try:
         for file in files:
