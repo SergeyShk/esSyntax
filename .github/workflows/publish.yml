@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/publish.yml"
       - "scripts/smoke.py"
+      - "scripts/dev_deps.py"
       - "pyproject.toml"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -205,11 +206,14 @@ jobs:
           version: "0.13.5"
           enable-cache: false
           python-version: ${{ matrix.python-version }}
-      # essyntax is the wheel of this run, its dependencies anyseg and esmorph are wheels from PyPI
+      # essyntax is the wheel of this run, its dependencies anyseg and esmorph are wheels from PyPI,
+      # and those in a dev version from TestPyPI (scripts/dev_deps.py)
       - name: Smoke test
         run: |
+          uv run --isolated --no-project --with pip python scripts/dev_deps.py deps
           version=$(ls dist/*.whl | head -n 1 | sed -E 's|.*/essyntax-([^-]+)-.*|\1|')
-          uv run --isolated --no-project --no-build --find-links dist --with "essyntax==$version" \
+          uv run --isolated --no-project --no-build --find-links dist --find-links deps \
+            --with "essyntax==$version" \
             python scripts/smoke.py ${{ github.event_name == 'push' && github.ref_name || '' }}
         shell: bash
 
@@ -245,7 +249,9 @@ jobs:
             for python in python3.11 python3.14t python3.15t; do
               "$python" -m venv "/tmp/$python"
               version=$(ls dist/*.whl | head -n 1 | sed -E "s|.*/essyntax-([^-]+)-.*|\1|")
-              "/tmp/$python/bin/pip" install --quiet --only-binary :all: --find-links dist "essyntax==$version"
+              "/tmp/$python/bin/python" scripts/dev_deps.py "/tmp/deps-$python"
+              "/tmp/$python/bin/pip" install --quiet --only-binary :all: --find-links dist \
+                --find-links "/tmp/deps-$python" "essyntax==$version"
               "/tmp/$python/bin/python" scripts/smoke.py $VERSION
             done'
 
@@ -280,8 +286,10 @@ jobs:
           uvx maturin@1.15.0 build --release --locked --out ../../wheel
       - name: Smoke test
         run: |
+          uv run --isolated --no-project --with pip python scripts/dev_deps.py deps
           version=$(ls wheel/*.whl | head -n 1 | sed -E 's|.*/essyntax-([^-]+)-.*|\1|')
-          uv run --isolated --no-project --no-build --find-links wheel --with "essyntax==$version" \
+          uv run --isolated --no-project --no-build --find-links wheel --find-links deps \
+            --with "essyntax==$version" \
             python scripts/smoke.py ${{ github.event_name == 'push' && github.ref_name || '' }}
 
   # The crate is packaged on every run; only versions without .devN are published
