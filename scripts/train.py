@@ -1,20 +1,29 @@
 # /// script
 # requires-python = ">=3.12,<3.14"
 # dependencies = [
-#     "anyseg==0.5.0",
-#     "esmorph==0.7.0",
+#     "anyseg==0.6.0.dev7",
+#     "esmorph==0.8.0.dev6",
 #     "numpy==2.5.5",
 #     "torch==2.15.0",
 # ]
+#
+# [[tool.uv.index]]
+# name = "testpypi"
+# url = "https://test.pypi.org/simple/"
+# explicit = true
+#
+# [tool.uv.sources]
+# anyseg = { index = "testpypi" }
+# esmorph = { index = "testpypi" }
 # ///
 """
 Training of the esSyntax model: the head and the relation of every word by the words with esMorph tags
 
 Description:
     Takes the training and development parts of UD_Spanish-AnCora and UD_Spanish-GSD from the
-    directory of `scripts/export_ud.py`, gives the words the part of speech and the features of
-    esMorph in context (the parser gets the same tags from the user) and trains the model on the
-    training parts of both. The tags are given to the gold words: the tokens of a treebank with
+    directory of `scripts/export_ud.py`, gives the words the lemma, the part of speech and the
+    features of esMorph in context (the parser gets the same tags from the user) and trains the
+    model on the training parts of both. The tags are given to the gold words: the tokens of a treebank with
     its sentences and the words of its multiword tokens make an anySeg document, which esMorph
     annotates keeping the given words; a token that esMorph splits otherwise than the treebank
     (`m.36`, `Al`) gets the first analysis of each of its gold words. Training makes the parser
@@ -22,11 +31,12 @@ Description:
     is taken with the probability `NOISE`, and a pair of features of a word drops out with the
     probability `FEAT_DROPOUT`. The noise is not for a gap between the tags of train and dev:
     esMorph tags AnCora and GSD train almost as accurately as dev. Train gets copies of its
-    sentences written without accents, as users often write (`ACCENTS`), tagged by esMorph as
-    they are. The model: the input of a word
-    is its form (the 20 thousand most frequent, lowercase), its endings of length 1-4 with a
-    word-start mark, the UPOS, the sum of the embeddings of its first 12 pairs of features and
-    the embedding of the treebank of its sentence, so the annotation conventions of AnCora and
+    sentences with accents written without them, as users often write (`ACCENTS`), tagged by
+    esMorph as they are. The model: the input of a word is its form (the 20 thousand most
+    frequent, lowercase), its lemma (the 10 thousand most frequent, lowercase; it drops out as
+    the form does, and a word without a lemma gets the unknown row), its endings of length 1-4
+    with a word-start mark, the UPOS, the sum of the embeddings of its first 12 pairs of
+    features and the embedding of the treebank of its sentence, so the annotation conventions of AnCora and
     GSD do not mix; a BiLSTM of two layers of 128; the head is a biaffine score and the Chu - Liu
     - Edmonds tree with one root, the relation is a linear score of the pair "dependent - head";
     as in the core, `root` is the relation of the word whose head is the root and only of it. In
@@ -74,18 +84,19 @@ MARKER = "AnCora"
 TREEBANK_DIM = 16
 # Sentences of AnCora dev in the check file of the core; GSD (CC BY-SA 4.0) is not distributed
 CHECK = 200
-# Tag noise of train by treebank; UPOS and features of esMorph 0.7 are right for 94.5 % of the
-# words of AnCora train and 94.4 % of dev, 89.8 % of GSD train and 89.5 % of dev
+# Tag noise of train by treebank; UPOS and features of esMorph 0.8 are right for 94.5 % of the
+# words of AnCora train and 94.4 % of dev, 89.9 % of GSD train and 89.5 % of dev
 NOISE = {"ancora": 0.05, "gsd": 0.05}
 # Probability that a pair of features of a word drops out in training
 FEAT_DROPOUT = 0.1
-# Probability of a copy of a train sentence without accents
+# Probability of a copy without accents of a train sentence with them
 ACCENTS = 0.15
 UNACCENTED = str.maketrans("áéíóúüÁÉÍÓÚÜ", "aeiouuAEIOUU")
 CONFIG = {
     "hidden": 128,
     "layers": 2,
     "word_dim": 64,
+    "lemma_dim": 64,
     "suffix_dim": 16,
     "tag_dim": 50,
     "arc_dim": 128,
@@ -93,6 +104,7 @@ CONFIG = {
     "max_feats": 12,
 }
 WORDS = 20000
+LEMMAS = 10000
 DROPOUT = 0.33
 WORD_DROPOUT = 0.25
 PAD, UNKNOWN = 0, 1
@@ -118,12 +130,12 @@ MARKS = {
     "\u0308": {"u": "ü", "U": "Ü"},
 }
 MAGIC = b"ESSYNTAX"
-FORMAT = 1
+FORMAT = 2
 
 # Token of a sentence: form, whether a space follows it, rows of its words (10 columns each)
 Token = tuple[str, bool, list[list[str]]]
-# Sentence: forms, UPOS, features, heads, relations, treebank
-Sentence = tuple[list[str], list[str], list[str], list[int], list[str], str]
+# Sentence: forms, UPOS, features, heads, relations, treebank, lemmas (None - no lemma)
+Sentence = tuple[list[str], list[str], list[str], list[int], list[str], str, list[str | None]]
 
 
 def read(path: Path) -> Iterator[list[Token]]:
@@ -212,16 +224,20 @@ def feats_text(feats: dict[str, str]) -> str:
     return "|".join(f"{name}={value}" for name, value in pairs) or "_"
 
 
-def tag(analyzer: esmorph.Analyzer, sentences: list[list[Token]]) -> list[list[tuple[str, str]]]:
+# Tags of a word: UPOS, features, lemma
+Tags = tuple[str, str, str | None]
+
+
+def tag(analyzer: esmorph.Analyzer, sentences: list[list[Token]]) -> list[list[Tags]]:
     """
-    Part of speech and features of esMorph in context for the gold words of the sentences
+    Part of speech, features and lemma of esMorph in context for the gold words of the sentences
 
     Arguments:
         analyzer (esmorph.Analyzer): Morphological analyzer
         sentences (list[list[Token]]): Tokens of the sentences
 
     Returns:
-        list[list[tuple[str, str]]]: UPOS and features of every word of every sentence
+        list[list[Tags]]: UPOS, features and lemma of every word of every sentence
     """
     tokens = iter(analyzer.annotate(document(sentences)).tokens)
     out = []
@@ -230,12 +246,12 @@ def tag(analyzer: esmorph.Analyzer, sentences: list[list[Token]]) -> list[list[t
         for _, _, rows in sentence:
             words = list(next(tokens).words)
             if len(words) == len(rows):
-                tags += [(word.upos or "X", word.feats or "_") for word in words]
+                tags += [(word.upos or "X", word.feats or "_", word.lemma) for word in words]
                 continue
             # esMorph splits the token otherwise than the treebank: the first analysis of every word
             for row in rows:
                 best = analyzer.analyze(row[1])[0]
-                tags.append((best.pos, feats_text(best.feats)))
+                tags.append((best.pos, feats_text(best.feats), best.lemma))
         out.append(tags)
     return out
 
@@ -262,7 +278,7 @@ def unaccented(tokens: list[Token]) -> list[Token]:
 
 def augmented(sentences: list[list[Token]], rng: random.Random) -> list[list[Token]]:
     """
-    Copies of train sentences without accents, each with the probability `ACCENTS`
+    Copies without accents of the train sentences with them, each with the probability `ACCENTS`
 
     Arguments:
         sentences (list[list[Token]]): Tokens of the sentences
@@ -271,7 +287,12 @@ def augmented(sentences: list[list[Token]], rng: random.Random) -> list[list[Tok
     Returns:
         list[list[Token]]: Tokens of the copies
     """
-    return [unaccented(tokens) for tokens in sentences if rng.random() < ACCENTS]
+    out = []
+    for tokens in sentences:
+        copy = unaccented(tokens)
+        if copy != tokens and rng.random() < ACCENTS:
+            out.append(copy)
+    return out
 
 
 def load(
@@ -305,16 +326,17 @@ def load(
         forms = [row[1] for row in rows]
         for k, form in enumerate(forms):
             if rng and noise and rng.random() < noise:
-                other = ((a.pos, feats_text(a.feats)) for a in analyzer.analyze(form))
-                tags[k] = next((pair for pair in other if pair != tags[k]), tags[k])
+                other = ((a.pos, feats_text(a.feats), a.lemma) for a in analyzer.analyze(form))
+                tags[k] = next((t for t in other if t[:2] != tags[k][:2]), tags[k])
         out.append(
             (
                 forms,
-                [upos for upos, _ in tags],
-                [feats for _, feats in tags],
+                [upos for upos, _, _ in tags],
+                [feats for _, feats, _ in tags],
                 [int(row[6]) for row in rows],
                 [row[7] for row in rows],
                 treebank,
+                [lemma for _, _, lemma in tags],
             )
         )
     return out
@@ -384,8 +406,10 @@ class Vocab:
 
     def __init__(self, sentences: list[Sentence]) -> None:
         words = Counter(norm(w) for s in sentences for w in s[0])
+        lemmas = Counter(norm(x) for s in sentences for x in s[6] if x is not None)
         sufs = Counter(x for s in sentences for w in s[0] for x in suffixes(w))
         self.words = sorted(w for w, c in words.most_common(WORDS) if c >= 2)
+        self.lemmas = sorted(x for x, c in lemmas.most_common(LEMMAS) if c >= 2)
         self.suffixes = sorted(x for x, c in sufs.items() if c >= 3)
         self.upos = sorted({u for s in sentences for u in s[1]})
         self.treebanks = sorted({s[5] for s in sentences})
@@ -393,7 +417,7 @@ class Vocab:
         self.relations = sorted({r for s in sentences for r in s[4]})
         self.index = {
             name: {text: i + 2 for i, text in enumerate(getattr(self, name))}
-            for name in ("words", "suffixes", "upos", "feats")
+            for name in ("words", "lemmas", "suffixes", "upos", "feats")
         }
         self.relation = {r: i for i, r in enumerate(self.relations)}
 
@@ -410,12 +434,13 @@ def encode(vocab: Vocab, sentences: list[Sentence]) -> tuple[torch.Tensor, ...]:
         sentences (list[Sentence]): Sentences of the batch
 
     Returns:
-        tuple[torch.Tensor, ...]: Words, endings, UPOS, features, heads, relations, lengths,
-        treebanks
+        tuple[torch.Tensor, ...]: Words, lemmas, endings, UPOS, features, heads, relations,
+        lengths, treebanks
     """
     n = max(len(s[0]) for s in sentences) + 1
     b = len(sentences)
     words = torch.zeros(b, n, dtype=torch.long)
+    lemmas = torch.zeros(b, n, dtype=torch.long)
     sufs = torch.zeros(b, n, 4, dtype=torch.long)
     upos = torch.zeros(b, n, dtype=torch.long)
     feats = torch.zeros(b, n, CONFIG["max_feats"], dtype=torch.long)
@@ -423,10 +448,12 @@ def encode(vocab: Vocab, sentences: list[Sentence]) -> tuple[torch.Tensor, ...]:
     rels = torch.zeros(b, n, dtype=torch.long)
     lens = torch.tensor([len(s[0]) + 1 for s in sentences])
     banks = torch.tensor([vocab.treebanks.index(s[5]) for s in sentences])
-    for i, (forms, tags, fs, hs, rs, _) in enumerate(sentences):
-        words[i, 0], sufs[i, 0], upos[i, 0] = UNKNOWN, UNKNOWN, UNKNOWN
+    for i, (forms, tags, fs, hs, rs, _, ls) in enumerate(sentences):
+        words[i, 0], lemmas[i, 0], sufs[i, 0], upos[i, 0] = UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN
         for j, form in enumerate(forms, 1):
             words[i, j] = vocab.number("words", norm(form))
+            lemma = ls[j - 1]
+            lemmas[i, j] = UNKNOWN if lemma is None else vocab.number("lemmas", norm(lemma))
             for k, key in enumerate(suffixes(form)):
                 sufs[i, j, k] = vocab.number("suffixes", key)
             upos[i, j] = vocab.number("upos", tags[j - 1])
@@ -434,7 +461,7 @@ def encode(vocab: Vocab, sentences: list[Sentence]) -> tuple[torch.Tensor, ...]:
                 feats[i, j, k] = vocab.number("feats", pair)
             heads[i, j] = hs[j - 1]
             rels[i, j] = vocab.relation.get(rs[j - 1], 0)
-    return words, sufs, upos, feats, heads, rels, lens, banks
+    return words, lemmas, sufs, upos, feats, heads, rels, lens, banks
 
 
 def batches(sentences: list[Sentence], size: int, rng: random.Random | None) -> list[list[int]]:
@@ -491,6 +518,7 @@ class Parser(nn.Module):
         super().__init__()
         c = CONFIG
         self.word = nn.Embedding(len(vocab.words) + 2, c["word_dim"], padding_idx=PAD)
+        self.lemma = nn.Embedding(len(vocab.lemmas) + 2, c["lemma_dim"], padding_idx=PAD)
         self.suffix = nn.Embedding(len(vocab.suffixes) + 2, c["suffix_dim"], padding_idx=PAD)
         self.upos = nn.Embedding(len(vocab.upos) + 2, c["tag_dim"], padding_idx=PAD)
         self.feats = nn.EmbeddingBag(
@@ -501,7 +529,9 @@ class Parser(nn.Module):
             self.feats.weight[UNKNOWN].zero_()
         # Marker of the treebank of a sentence: the last columns of the input; `fold` removes it
         self.treebank: nn.Embedding | None = nn.Embedding(len(vocab.treebanks), TREEBANK_DIM)
-        n_in = c["word_dim"] + 4 * c["suffix_dim"] + 2 * c["tag_dim"] + TREEBANK_DIM
+        n_in = (
+            c["word_dim"] + c["lemma_dim"] + 4 * c["suffix_dim"] + 2 * c["tag_dim"] + TREEBANK_DIM
+        )
         self.lstm = nn.LSTM(
             n_in, c["hidden"], c["layers"], batch_first=True, bidirectional=True, dropout=DROPOUT
         )
@@ -516,6 +546,7 @@ class Parser(nn.Module):
     def forward(
         self,
         words: torch.Tensor,
+        lemmas: torch.Tensor,
         sufs: torch.Tensor,
         upos: torch.Tensor,
         feats: torch.Tensor,
@@ -526,11 +557,14 @@ class Parser(nn.Module):
         if self.training:
             drop = torch.rand(words.shape, device=words.device) < WORD_DROPOUT
             words = words.masked_fill(drop & (words > PAD), UNKNOWN)
+            drop = torch.rand(lemmas.shape, device=lemmas.device) < WORD_DROPOUT
+            lemmas = lemmas.masked_fill(drop & (lemmas > PAD), UNKNOWN)
             # A pair of features drops out whole: the padding row is the absence of the feature
             drop = torch.rand(feats.shape, device=feats.device) < FEAT_DROPOUT
             feats = feats.masked_fill(drop, PAD)
         parts = [
             self.word(words),
+            self.lemma(lemmas),
             self.suffix(sufs).view(b, n, -1),
             self.upos(upos),
             self.feats(feats.view(b * n, -1)).view(b, n, -1),
@@ -672,10 +706,10 @@ def predict(
     out: list[tuple[list[int], list[str]]] = [([], [])] * len(sentences)
     with torch.no_grad():
         for idx in batches(sentences, 4000, None):
-            words, sufs, upos, feats, _, _, lens, banks = (
+            words, lemmas, sufs, upos, feats, _, _, lens, banks = (
                 t.to(device) for t in encode(vocab, [sentences[i] for i in idx])
             )
-            scores, rel_dep, rel_head = model(words, sufs, upos, feats, lens, banks)
+            scores, rel_dep, rel_head = model(words, lemmas, sufs, upos, feats, lens, banks)
             logp = torch.log_softmax(scores, -1).cpu().numpy()
             heads = torch.zeros(words.shape, dtype=torch.long)
             for k in range(len(idx)):
@@ -715,8 +749,8 @@ def las(sentences: list[Sentence], parses: list[tuple[list[int], list[str]]]) ->
 
 
 def loss_fn(model: Parser, batch: tuple[torch.Tensor, ...]) -> torch.Tensor:
-    words, sufs, upos, feats, heads, rels, lens, banks = batch
-    scores, rel_dep, rel_head = model(words, sufs, upos, feats, lens, banks)
+    words, lemmas, sufs, upos, feats, heads, rels, lens, banks = batch
+    scores, rel_dep, rel_head = model(words, lemmas, sufs, upos, feats, lens, banks)
     mask = torch.arange(words.shape[1], device=words.device)[None, :] < lens[:, None]
     mask[:, 0] = False
     arc = nn.functional.cross_entropy(scores[mask], heads[mask])
@@ -840,6 +874,7 @@ def matrices(model: Parser) -> list[tuple[str, torch.Tensor]]:
     """
     out = [
         ("embed.word", model.word.weight),
+        ("embed.lemma", model.lemma.weight),
         ("embed.suffix", model.suffix.weight),
         ("embed.upos", model.upos.weight),
         ("embed.feats", model.feats.weight),
@@ -903,9 +938,10 @@ def write(model: Parser, vocab: Vocab, sources: dict, path: Path) -> None:
 
     c = CONFIG
     entries = {
-        "config": bytes([3]) + struct.pack("<I8I", 8, *(c[k] for k in CONFIG)),
+        "config": bytes([3]) + struct.pack(f"<I{len(c)}I", len(c), *c.values()),
         "sources": strings([json.dumps(sources, ensure_ascii=False)]),
         "vocab.words": strings(vocab.words),
+        "vocab.lemmas": strings(vocab.lemmas),
         "vocab.suffixes": strings(vocab.suffixes),
         "vocab.upos": strings(vocab.upos),
         "vocab.feats": strings(vocab.feats),
@@ -936,8 +972,9 @@ def write_check(
     path: Path,
 ) -> None:
     """
-    Check file of the core: forms, UPOS and features of esMorph, heads and relations of the PyTorch
-    model, with the multiword tokens and SpaceAfter of the treebank, so the file reads as its text
+    Check file of the core: forms, lemmas, UPOS and features of esMorph, heads and relations of the
+    PyTorch model, with the multiword tokens and SpaceAfter of the treebank, so the file reads as
+    its text
 
     Arguments:
         sentences (list[Sentence]): Sentences
@@ -948,18 +985,19 @@ def write_check(
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as file:
         for s, sentence, (heads, rels) in zip(sentences, tokens, parses, strict=True):
-            words = iter(zip(s[1], s[2], heads, rels, strict=True))
+            words = iter(zip(s[6], s[1], s[2], heads, rels, strict=True))
             for form, space, rows in sentence:
                 misc = "_" if space else "SpaceAfter=No"
                 if len(rows) > 1:
                     span = f"{rows[0][0]}-{rows[-1][0]}"
                     file.write(f"{span}\t{form}\t_\t_\t_\t_\t_\t_\t_\t{misc}\n")
                     misc = "_"
-                for row, (upos, feats, head, rel) in zip(
+                for row, (lemma, upos, feats, head, rel) in zip(
                     rows, islice(words, len(rows)), strict=True
                 ):
+                    lemma = lemma or "_"
                     file.write(
-                        f"{row[0]}\t{row[1]}\t_\t{upos}\t_\t{feats}\t{head}\t{rel}\t_\t{misc}\n"
+                        f"{row[0]}\t{row[1]}\t{lemma}\t{upos}\t_\t{feats}\t{head}\t{rel}\t_\t{misc}\n"
                     )
             file.write("\n")
 
