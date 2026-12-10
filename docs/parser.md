@@ -112,7 +112,7 @@ An abbreviation that the segmenter does not know ends the sentence; your own seg
 
     ```
     2
-    [('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'appos'), ('.', 1, 'punct')]
+    [('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'flat'), ('.', 1, 'punct')]
     ```
 
 A word that esMorph does not know gets a guessed analysis - here a name, as the word is capitalized; an analyzer with your words gives it the analyses of a sample word:
@@ -192,7 +192,7 @@ Exceptions:
 parse(words, upos, feats, lemmas=None, *, probs=False)
 ```
 
-The head and the relation of every word of the sentence in the same order; an empty sentence gives an empty list. The words come with their part of speech, features and lemma in the UD annotation, as esMorph gives them. The part of speech is one of the 17 UD parts of speech in capitals (`NOUN`, `VERB`, `X`): with other tags, lowercase or the EAGLES tags of AnCora for example, the model would parse almost at random, so they are an error. The features are a CoNLL-U field (`Gender=Fem|Number=Sing`) or a dictionary, like `feats` of an esMorph analysis; `_`, an empty string, an empty dictionary or `None` mean no features. Features unknown to the model are skipped. The model is trained on the tags of esMorph with a part of the features dropped, so it does without some of them: without any features LAS on AnCora dev is about 1.0 point lower. The lemma is like `lemma` of an esMorph analysis and is read like the form: case does not matter, accents do. A word without a lemma (`lemmas=None` or `None` for the word) is parsed like a word with a lemma unknown to the model; without lemmas LAS on AnCora dev is about 0.5 points lower. Parsing runs without the GIL.
+The head and the relation of every word of the sentence in the same order; an empty sentence gives an empty list. The words come with their part of speech, features and lemma in the UD annotation, as esMorph gives them. The part of speech is one of the 17 UD parts of speech in capitals (`NOUN`, `VERB`, `X`): with other tags, lowercase or the EAGLES tags of AnCora for example, the model would parse almost at random, so they are an error. The features are a CoNLL-U field (`Gender=Fem|Number=Sing`) or a dictionary, like `feats` of an esMorph analysis; `_`, an empty string, an empty dictionary or `None` mean no features. Features unknown to the model are skipped. The model is trained on the tags of esMorph with a part of the features dropped, so it does without some of them: without any features LAS on AnCora dev is about 0.9 points lower. The lemma is like `lemma` of an esMorph analysis and is read like the form: case does not matter, accents do. A word without a lemma (`lemmas=None` or `None` for the word) is parsed like a word with a lemma unknown to the model; without lemmas LAS on AnCora dev is about 0.4 points lower. Parsing runs without the GIL.
 
 | Parameter | Type | Default | Description |
 | :-------- | :--- | :------ | :---------- |
@@ -295,7 +295,7 @@ Exceptions: `ValueError` - a sentence is not three or four collections, their le
 
 ## Probabilities { #probs }
 
-With `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, and `--probs` of the command) every word has, besides its head and relation, two probabilities from the model: `head_prob` of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the [window](#tree) and the head given by building the tree), and `deprel_prob` of the relation given this head among the relations other than `root`; the `root` relation of the root is set by the [rule](#tree), and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.6 % of the words with `head_prob` from 0.99 (75 % of the words) and for 38 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean `head_prob` is 2.8 points above the share of right heads, and the mean product 2.9 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.2 and 10.9 points.
+With `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, and `--probs` of the command) every word has, besides its head and relation, two probabilities from the model: `head_prob` of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the [window](#tree) and the head given by building the tree), and `deprel_prob` of the relation given this head among the relations other than `root`; the `root` relation of the root is set by the [rule](#tree), and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.7 % of the words with `head_prob` from 0.99 (75 % of the words) and for 38 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean `head_prob` is 2.8 points above the share of right heads, and the mean product 2.9 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.6 points.
 
 === "Code"
 
@@ -314,10 +314,10 @@ With `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, and `--probs
 === "Result"
 
     ```
-    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.75), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.73), ('.', 1, 'punct', 1.0, 1.0)]
+    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.89), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
     ```
 
-The head of `telescopio` is almost certain, `Vi` with probability 0.98, and the relations are less so: `obj` of `niña` has 0.75, `obl` of `telescopio` 0.73.
+The head of `telescopio` is `Vi` with probability 0.98 - the telescope may still be the girl's - and the relation `obj` of `niña` has 0.89.
 
 ## The parse tree { #tree }
 

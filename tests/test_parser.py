@@ -156,11 +156,12 @@ def test_parse_probs(parser):
         assert head != 0 or deprel_prob == 1
     assert parser.parse_many([(WORDS, UPOS, FEATS)] * 2, probs=True) == [scored, scored]
     assert parser.parse([], [], [], probs=True) == []
-    # A doubtful head: "con el telescopio" goes with "vi" or with "niña"
-    words = ["Vi", "a", "la", "niña", "con", "el", "telescopio"]
-    upos = ["VERB", "ADP", "DET", "NOUN", "ADP", "DET", "NOUN"]
-    feats = ["Tense=Past", None, "Gender=Fem", "Gender=Fem", None, "Gender=Masc", "Gender=Masc"]
-    assert parser.parse(words, upos, feats, probs=True)[6][2] < 0.95
+    # A doubtful head: "en la mesa" goes with "Encontré", "carta" or "abogado"
+    words = ["Encontré", "la", "carta", "de", "el", "abogado", "en", "la", "mesa"]
+    upos = ["VERB", "DET", "NOUN", "ADP", "DET", "NOUN", "ADP", "DET", "NOUN"]
+    fem, masc = "Gender=Fem", "Gender=Masc"
+    feats = ["Tense=Past", fem, fem, None, masc, masc, None, fem, fem]
+    assert parser.parse(words, upos, feats, probs=True)[8][2] < 0.95
 
 
 def test_forms_read_as_esmorph(parser):

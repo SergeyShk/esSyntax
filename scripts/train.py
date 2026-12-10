@@ -32,8 +32,9 @@ Description:
     probability `FEAT_DROPOUT`. The noise is not for a gap between the tags of train and dev:
     esMorph tags AnCora and GSD train almost as accurately as dev. Train gets copies of its
     sentences with accents written without them, as users often write (`ACCENTS`), tagged by
-    esMorph as they are. The model: the input of a word is its form (the 20 thousand most
-    frequent, lowercase), its lemma (the 10 thousand most frequent, lowercase; it drops out as
+    esMorph as they are, and copies with a vocative at the start or at the end (`VOCATIVES`):
+    the treebanks have almost none. The model: the input of a word is its form (the 20 thousand
+    most frequent, lowercase), its lemma (the 10 thousand most frequent, lowercase; it drops out as
     the form does, and a word without a lemma gets the unknown row), its endings of length 1-4
     with a word-start mark, the UPOS, the sum of the embeddings of its first 12 pairs of
     features and the embedding of the treebank of its sentence, so the annotation conventions of AnCora and
@@ -92,6 +93,13 @@ FEAT_DROPOUT = 0.1
 # Probability of a copy without accents of a train sentence with them
 ACCENTS = 0.15
 UNACCENTED = str.maketrans("áéíóúüÁÉÍÓÚÜ", "aeiouuAEIOUU")
+# Probability of a copy of a train sentence with a vocative from `NAMES`
+VOCATIVES = 0.02
+NAMES = (
+    "María", "Juan", "Ana", "Carlos", "Pedro", "Lucía", "Pablo", "Laura", "José", "Marta",
+    "Luis", "Elena", "mamá", "papá", "señor", "señora", "amigo", "chicos", "doctor",
+    "profesora",
+)  # fmt: skip
 CONFIG = {
     "hidden": 128,
     "layers": 2,
@@ -276,13 +284,56 @@ def unaccented(tokens: list[Token]) -> list[Token]:
     ]
 
 
-def augmented(sentences: list[list[Token]], rng: random.Random) -> list[list[Token]]:
+def vocative(tokens: list[Token], rng: random.Random) -> list[Token] | None:
     """
-    Copies without accents of the train sentences with them, each with the probability `ACCENTS`
+    Copy of a sentence with a vocative and its comma: at the start, with the first word in
+    lowercase unless it is a name, or at the end before the final punctuation
+
+    Arguments:
+        tokens (list[Token]): Tokens of the sentence
+        rng (random.Random): Random numbers
+
+    Returns:
+        list[Token] | None: Tokens of the copy; None for a sentence longer than 25 words or with a
+        root other than a verb, a noun or an adjective
+    """
+    rows = [row for _, _, words in tokens for row in words]
+    root = next((row for row in rows if row[6] == "0"), None)
+    if root is None or root[3] not in ("VERB", "AUX", "NOUN", "ADJ") or len(rows) > 25:
+        return None
+    out = [(form, space, [list(row) for row in words]) for form, space, words in tokens]
+    name = rng.choice(NAMES)
+    upos = "PROPN" if name[0].isupper() else "NOUN"
+    voc = ["v1", name, name.lower(), upos, "_", "_", root[0], "vocative", "_", "_"]
+    comma = ["v2", ",", ",", "PUNCT", "_", "PunctType=Comm", "v1", "punct", "_", "_"]
+    if rng.random() < 0.5 or rows[-1][3] != "PUNCT":
+        voc[1] = name[:1].upper() + name[1:]
+        form, space, words = out[0]
+        if words[0][3] != "PROPN" and form[:1].isupper():
+            words[0][1] = words[0][1][:1].lower() + words[0][1][1:]
+            out[0] = (form[:1].lower() + form[1:], space, words)
+        out = [(voc[1], False, [voc]), (",", True, [comma]), *out]
+    else:
+        form, _, words = out[-2]
+        out[-2] = (form, False, words)
+        out = [*out[:-1], (",", True, [comma]), (name, False, [voc]), out[-1]]
+    order = [row for _, _, words in out for row in words]
+    ids = {row[0]: str(k) for k, row in enumerate(order, 1)}
+    for row in order:
+        row[6] = ids.get(row[6], "0")
+        row[0] = ids[row[0]]
+    return out
+
+
+def augmented(sentences: list[list[Token]], rng: random.Random, seed: int) -> list[list[Token]]:
+    """
+    Copies of the train sentences: without accents of those with them, each with the
+    probability `ACCENTS`, and with a vocative, each with the probability `VOCATIVES`
 
     Arguments:
         sentences (list[list[Token]]): Tokens of the sentences
-        rng (random.Random): Random numbers
+        rng (random.Random): Random numbers of the copies without accents
+        seed (int): Seed of the copies with a vocative
 
     Returns:
         list[list[Token]]: Tokens of the copies
@@ -292,6 +343,9 @@ def augmented(sentences: list[list[Token]], rng: random.Random) -> list[list[Tok
         copy = unaccented(tokens)
         if copy != tokens and rng.random() < ACCENTS:
             out.append(copy)
+    voc_rng = random.Random(f"voc-{seed}-{len(sentences)}")
+    copies = (vocative(tokens, voc_rng) for tokens in sentences if voc_rng.random() < VOCATIVES)
+    out.extend(copy for copy in copies if copy)
     return out
 
 
@@ -318,7 +372,7 @@ def load(
     """
     sentences = list(read(path))
     if rng:
-        sentences += augmented(sentences, random.Random(f"{seed}-{path.name}"))
+        sentences += augmented(sentences, random.Random(f"{seed}-{path.name}"), seed)
     noise = NOISE.get(path.name.split("_")[1].split("-")[0], 0.0) if rng else 0.0
     out = []
     for tokens, tags in zip(sentences, tag(analyzer, sentences), strict=True):
@@ -1056,6 +1110,7 @@ def main() -> None:
         "noise": NOISE,
         "feat_dropout": FEAT_DROPOUT,
         "accents": ACCENTS,
+        "vocatives": VOCATIVES,
         "torch": metadata.version("torch"),
         "python": platform.python_version(),
         "seed": args.seed,

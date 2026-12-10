@@ -112,7 +112,7 @@ Una abreviatura que el segmentador no conoce termina la oración; un segmentador
 
     ```
     2
-    [('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'appos'), ('.', 1, 'punct')]
+    [('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'flat'), ('.', 1, 'punct')]
     ```
 
 Una palabra que esMorph no conoce recibe un análisis estimado - aquí un nombre, porque empieza con mayúscula; un analizador con sus palabras le da los análisis de una palabra modelo:
@@ -192,7 +192,7 @@ Excepciones:
 parse(words, upos, feats, lemmas=None, *, probs=False)
 ```
 
-El núcleo y la relación de cada palabra de la oración en el mismo orden; una oración vacía da una lista vacía. Las palabras llegan con su categoría gramatical, sus rasgos y su lema en la anotación de UD, como los da esMorph. La categoría es una de las 17 categorías de UD en mayúsculas (`NOUN`, `VERB`, `X`): con otras etiquetas, en minúsculas o las etiquetas EAGLES de AnCora por ejemplo, el modelo analizaría casi al azar, así que son un error. Los rasgos son un campo de CoNLL-U (`Gender=Fem|Number=Sing`) o un diccionario, como `feats` de un análisis de esMorph; `_`, una cadena vacía, un diccionario vacío o `None` significan sin rasgos. Los rasgos que el modelo no conoce se omiten. El modelo está entrenado con las etiquetas de esMorph quitando una parte de los rasgos, así que se las arregla sin algunos de ellos: sin ningún rasgo el LAS en AnCora dev baja unos 1.0 puntos. El lema es como `lemma` de un análisis de esMorph y se lee como la forma: las mayúsculas no importan, las tildes sí. Una palabra sin lema (`lemmas=None` o `None` para la palabra) se analiza como una palabra con un lema que el modelo no conoce; sin lemas el LAS en AnCora dev baja unos 0.5 puntos. El análisis se hace sin el GIL.
+El núcleo y la relación de cada palabra de la oración en el mismo orden; una oración vacía da una lista vacía. Las palabras llegan con su categoría gramatical, sus rasgos y su lema en la anotación de UD, como los da esMorph. La categoría es una de las 17 categorías de UD en mayúsculas (`NOUN`, `VERB`, `X`): con otras etiquetas, en minúsculas o las etiquetas EAGLES de AnCora por ejemplo, el modelo analizaría casi al azar, así que son un error. Los rasgos son un campo de CoNLL-U (`Gender=Fem|Number=Sing`) o un diccionario, como `feats` de un análisis de esMorph; `_`, una cadena vacía, un diccionario vacío o `None` significan sin rasgos. Los rasgos que el modelo no conoce se omiten. El modelo está entrenado con las etiquetas de esMorph quitando una parte de los rasgos, así que se las arregla sin algunos de ellos: sin ningún rasgo el LAS en AnCora dev baja unos 0.9 puntos. El lema es como `lemma` de un análisis de esMorph y se lee como la forma: las mayúsculas no importan, las tildes sí. Una palabra sin lema (`lemmas=None` o `None` para la palabra) se analiza como una palabra con un lema que el modelo no conoce; sin lemas el LAS en AnCora dev baja unos 0.4 puntos. El análisis se hace sin el GIL.
 
 | Parámetro | Tipo | Por defecto | Descripción |
 | :-------- | :--- | :---------- | :---------- |
@@ -295,7 +295,7 @@ Excepciones: `ValueError` - una oración no son tres o cuatro colecciones, sus l
 
 ## Probabilidades { #probs }
 
-Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` del comando) cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.6 % de las palabras con `head_prob` desde 0.99 (el 75 % de las palabras) y en el 38 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.8 puntos por encima de la proporción de núcleos correctos, y la media del producto 2.9 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.2 y 10.9 puntos.
+Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` del comando) cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.7 % de las palabras con `head_prob` desde 0.99 (el 75 % de las palabras) y en el 38 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.8 puntos por encima de la proporción de núcleos correctos, y la media del producto 2.9 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.6 puntos.
 
 === "Código"
 
@@ -314,10 +314,10 @@ Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` d
 === "Resultado"
 
     ```
-    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.75), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.73), ('.', 1, 'punct', 1.0, 1.0)]
+    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.89), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
     ```
 
-El núcleo de `telescopio` es casi seguro, `Vi` con probabilidad 0.98, y las relaciones lo son menos: `obj` de `niña` tiene 0.75, `obl` de `telescopio`, 0.73.
+El núcleo de `telescopio` es `Vi` con probabilidad 0.98 - el telescopio aún puede ser de la niña - y la relación `obj` de `niña` tiene 0.89.
 
 ## El árbol del análisis { #tree }
 
