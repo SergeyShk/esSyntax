@@ -4,7 +4,7 @@
 Parser(path=None)
 ```
 
-Analizador sintáctico de dependencias del español: para cada palabra de una oración encuentra su núcleo - la palabra de la que depende - y la relación de [Universal Dependencies](https://universaldependencies.org/u/dep/). El núcleo es el número de una palabra en la oración empezando por 1; la raíz de la oración tiene 0. Sin `path` se usa el [modelo](model.md) del paquete: va dentro del módulo y se carga una vez por proceso, en unos 5 ms, así que un analizador nuevo se crea al instante. Los analizadores de un mismo archivo de modelo también lo comparten, aunque lleguen a él por otra ruta o por un enlace: mientras el archivo no cambia, se carga una sola vez, y el último cargado se queda en memoria también sin analizadores.
+Analizador sintáctico de dependencias del español: para cada palabra de una oración encuentra su núcleo - la palabra de la que depende - y la relación de [Universal Dependencies](https://universaldependencies.org/u/dep/). El núcleo es el número de una palabra en la oración empezando por 1; la raíz de la oración tiene 0. Sin `path` se usa el [modelo](model.md) del paquete: va dentro del módulo y se carga una vez por proceso, así que un analizador nuevo se crea al instante. Los analizadores de un mismo archivo de modelo también lo comparten, aunque lleguen a él por otra ruta o por un enlace: mientras el archivo no cambia, se carga una sola vez, y el último cargado se queda en memoria también sin analizadores.
 
 Excepciones:
 

@@ -96,7 +96,7 @@ TEXTS: dict[str, dict[str, Any]] = {
         "steps": (
             "1. Text",
             "2. anySeg splits the text into words: «{token}» is {words}",
-            "3. esMorph gives every word its part of speech and features",
+            "3. esMorph gives every word its lemma, part of speech and features",
             "4. esSyntax finds the word every word depends on and names the relation",
         ),
         "root": "ROOT",
@@ -170,7 +170,7 @@ TEXTS: dict[str, dict[str, Any]] = {
         "steps": (
             "1. Texto",
             "2. anySeg divide el texto en palabras: «{token}» es {words}",
-            "3. esMorph da a cada palabra su categoría y sus rasgos",
+            "3. esMorph da a cada palabra su lema, su categoría y sus rasgos",
             "4. esSyntax encuentra la palabra de la que depende cada palabra y la relación",
         ),
         "root": "RAÍZ",
@@ -572,11 +572,12 @@ def draw_pipeline(words: list[dict], token: tuple[int, int, int, int], lang: str
     body.append(text(20, 200, steps[2], 15, DARK, True, "start"))
     for w, x in zip(words, xs, strict=True):
         body.append(text(x, 228, w["form"], 18))
-        body.append(text(x, 246, pos(w, lang), 12, DARK))
-        body.append(text(x, 260, features(w, lang), 12, MUTED))
-    body.append(text(20, 300, steps[3], 15, DARK, True, "start"))
+        body.append(text(x, 246, w["lemma"], 12, MUTED))
+        body.append(text(x, 260, pos(w, lang), 12, DARK))
+        body.append(text(x, 274, features(w, lang), 12, MUTED))
+    body.append(text(20, 314, steps[3], 15, DARK, True, "start"))
     arc, top = arcs(words, lang, xs)
-    shift = 320 - top
+    shift = 334 - top
     body.append(f'<g transform="translate(0,{shift:.0f})">')
     body += arc + [text(x, 18, w["form"], 18, INK, True) for w, x in zip(words, xs, strict=True)]
     body.append("</g>")
