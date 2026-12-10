@@ -2,7 +2,7 @@
 
 ![esSyntax](img/essyntax.svg)
 
-**esSyntax** is a dependency parser of Spanish: a Rust core with a Python API. For every word of a sentence the parser finds its head and the relation between them in the [Universal Dependencies](https://universaldependencies.org/) annotation. The [anySeg](https://sergeyshk.github.io/anySeg/) segmenter splits the text into sentences and words, and the [esMorph](https://sergeyshk.github.io/esMorph/) morphological analyzer gives the parts of speech and features.
+**esSyntax** is a dependency parser of Spanish: a Rust core with a Python API. For every word of a sentence the parser finds its head and the relation between them in the [Universal Dependencies](https://universaldependencies.org/) annotation. The [anySeg](https://sergeyshk.github.io/anySeg/) segmenter splits the text into sentences and words, and the [esMorph](https://sergeyshk.github.io/esMorph/) morphological analyzer gives the lemmas, parts of speech and features.
 
 ## Features
 
@@ -20,7 +20,7 @@
 
     ---
 
-    The `essyntax` command: CoNLL-U from text or from CoNLL-U with parts of speech and features, files and streams by paragraphs
+    The `essyntax` command: CoNLL-U from text or from CoNLL-U with lemmas, parts of speech and features, files and streams by paragraphs
 
     [:octicons-arrow-right-24: The essyntax command](cli.md)
 
@@ -28,7 +28,7 @@
 
     ---
 
-    A BiLSTM over the words and their esMorph tags, biaffine heads and a tree with one root, trained on UD Spanish AnCora and GSD; 2.9 MB built into the package
+    A BiLSTM over the words and their esMorph lemmas and tags, biaffine heads and a tree with one root, trained on UD Spanish AnCora and GSD; 3.8 MB built into the package
 
     [:octicons-arrow-right-24: Model](model.md)
 
@@ -44,7 +44,7 @@
 
 ## How it works { #how }
 
-A sentence goes through three steps: the anySeg segmenter splits the text into tokens and their words (`del` is `de` + `el`), the esMorph morphological analyzer gives every word its part of speech and features - gender, number, person, mood - and esSyntax uses the words and their tags to find which word every word depends on and how: the subject depends on the verb, a determiner on its noun, a preposition on the word it introduces.
+A sentence goes through three steps: the anySeg segmenter splits the text into tokens and their words (`del` is `de` + `el`), the esMorph morphological analyzer gives every word its lemma, part of speech and features - gender, number, person, mood - and esSyntax uses the words, their lemmas and tags to find which word every word depends on and how: the subject depends on the verb, a determiner on its noun, a preposition on the word it introduces.
 
 ![How esSyntax parses a sentence: the text, the words, the parts of speech and features, the dependency tree](img/pipeline.svg)
 

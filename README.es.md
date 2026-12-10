@@ -27,12 +27,12 @@
 
 ---
 
-**esSyntax** es un analizador sintáctico de dependencias del español: un núcleo en Rust con API para Python. Para cada palabra de una oración el analizador encuentra la palabra de la que depende y la relación entre ambas en la anotación de [Universal Dependencies](https://universaldependencies.org/). El segmentador [anySeg](https://sergeyshk.github.io/anySeg/) divide el texto en oraciones y palabras, y el analizador morfológico [esMorph](https://sergeyshk.github.io/esMorph/es/) da las categorías gramaticales y los rasgos; el modelo está entrenado con los treebanks UD Spanish AnCora y GSD y sigue la guía de UD y las convenciones de AnCora.
+**esSyntax** es un analizador sintáctico de dependencias del español: un núcleo en Rust con API para Python. Para cada palabra de una oración el analizador encuentra la palabra de la que depende y la relación entre ambas en la anotación de [Universal Dependencies](https://universaldependencies.org/). El segmentador [anySeg](https://sergeyshk.github.io/anySeg/) divide el texto en oraciones y palabras, y el analizador morfológico [esMorph](https://sergeyshk.github.io/esMorph/es/) da los lemas, las categorías gramaticales y los rasgos; el modelo está entrenado con los treebanks UD Spanish AnCora y GSD y sigue la guía de UD y las convenciones de AnCora.
 
-* **[Analizador](https://sergeyshk.github.io/esSyntax/es/parser/)** - el núcleo y la relación de cada palabra de un texto, de un documento de anySeg o de una oración con sus propias categorías gramaticales y rasgos; muchas oraciones a la vez, sin el GIL
+* **[Analizador](https://sergeyshk.github.io/esSyntax/es/parser/)** - el núcleo y la relación de cada palabra de un texto, de un documento de anySeg o de una oración con sus propias categorías gramaticales, rasgos y lemas; muchas oraciones a la vez, sin el GIL
 * **[Probabilidades](https://sergeyshk.github.io/esSyntax/es/parser/#probs)** - las probabilidades del núcleo y de la relación de cada palabra, que distinguen las relaciones fiables de las dudosas
-* **[El comando essyntax](https://sergeyshk.github.io/esSyntax/es/cli/)** - CoNLL-U a partir de texto o de CoNLL-U con categorías gramaticales y rasgos, archivos y flujos por párrafos
-* **[Modelo](https://sergeyshk.github.io/esSyntax/es/model/)** - una BiLSTM sobre las palabras y sus etiquetas de esMorph, núcleos biafines y un árbol con una sola raíz; 2.9 MB dentro del paquete
+* **[El comando essyntax](https://sergeyshk.github.io/esSyntax/es/cli/)** - CoNLL-U a partir de texto o de CoNLL-U con lemas, categorías gramaticales y rasgos, archivos y flujos por párrafos
+* **[Modelo](https://sergeyshk.github.io/esSyntax/es/model/)** - una BiLSTM sobre las palabras y sus lemas y etiquetas de esMorph, núcleos biafines y un árbol con una sola raíz; 3.8 MB dentro del paquete
 * **[Comparación](https://sergeyshk.github.io/esSyntax/es/performance/)** - calidad y velocidad frente a otros analizadores sintácticos del español
 
 ## Instalación
@@ -58,9 +58,9 @@ Hay paquetes precompilados para Linux (también Alpine), macOS y Windows y para 
 [(2, 'nsubj'), (0, 'root')]
 ```
 
-`parse_text` divide el texto en oraciones, tokens y palabras con anySeg, da a las palabras su lema, categoría gramatical y rasgos con esMorph, que además divide un verbo con clíticos en sus palabras (`pónganselo` - `pongan`, `se`, `lo`), y encuentra la palabra de la que depende cada palabra (su número desde 1, 0 para la raíz) y la relación entre ambas; el documento conserva los tokens multipalabra (`del` - `de`, `el`). `parser.annotate(document)` analiza un documento de anySeg que ya tiene su morfología, `parser.parse(words, upos, feats)` analiza una oración con categorías gramaticales y rasgos propios, y `parser.parse_many(sentences)` analiza muchas oraciones a la vez. Más detalles en la página del [analizador](https://sergeyshk.github.io/esSyntax/es/parser/).
+`parse_text` divide el texto en oraciones, tokens y palabras con anySeg, da a las palabras su lema, categoría gramatical y rasgos con esMorph, que además divide un verbo con clíticos en sus palabras (`pónganselo` - `pongan`, `se`, `lo`), y encuentra la palabra de la que depende cada palabra (su número desde 1, 0 para la raíz) y la relación entre ambas; el documento conserva los tokens multipalabra (`del` - `de`, `el`). `parser.annotate(document)` analiza un documento de anySeg que ya tiene su morfología, `parser.parse(words, upos, feats, lemmas)` analiza una oración con categorías gramaticales, rasgos y lemas propios, y `parser.parse_many(sentences)` analiza muchas oraciones a la vez. Más detalles en la página del [analizador](https://sergeyshk.github.io/esSyntax/es/parser/).
 
-El comando `essyntax` se instala con el paquete y analiza el texto de archivos o de la entrada estándar en [CoNLL-U](https://universaldependencies.org/format.html); la entrada también puede ser CoNLL-U con categorías gramaticales y rasgos propios (`essyntax -i conllu`):
+El comando `essyntax` se instala con el paquete y analiza el texto de archivos o de la entrada estándar en [CoNLL-U](https://universaldependencies.org/format.html); la entrada también puede ser CoNLL-U con lemas, categorías gramaticales y rasgos propios (`essyntax -i conllu`):
 
 ```bash
 echo "Mi madre lava la ropa." | essyntax

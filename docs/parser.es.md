@@ -149,17 +149,17 @@ Una palabra que esMorph no conoce recibe un análisis estimado - aquí un nombre
 annotate(document, *, probs=False)
 ```
 
-Rellena las columnas `head` y `deprel` de un documento de anySeg; los valores anteriores se sustituyen. Las categorías gramaticales y los rasgos se toman de las columnas `upos` y `feats`, así que antes el documento recibe su morfología, normalmente con `esmorph.Analyzer().annotate(document)`: devuelve un documento nuevo cuando divide un token en palabras, y es ese documento el que se analiza. Las palabras de los tokens multipalabra se analizan como las demás. El documento es un `anyseg.Document` o un objeto con la misma interfaz: `column(name)`, `sentences` (una oración tiene `words`, una palabra tiene `index`) y `set_columns`. El grafo mejorado (la columna `deps`) y los nodos vacíos de un documento CoNLL-U no cambian. Con `probs=True` devuelve las [probabilidades](#probs) del núcleo y de la relación de cada palabra del documento en orden - una lista de pares `(head_prob, deprel_prob)`, y `None` en otro caso. El análisis se hace sin el GIL.
+Rellena las columnas `head` y `deprel` de un documento de anySeg; los valores anteriores se sustituyen. Los lemas, las categorías gramaticales y los rasgos se toman de las columnas `lemma`, `upos` y `feats`, así que antes el documento recibe su morfología, normalmente con `esmorph.Analyzer().annotate(document)`: devuelve un documento nuevo cuando divide un token en palabras, y es ese documento el que se analiza. Una palabra sin lema se analiza como en [`parse`](#parse). Las palabras de los tokens multipalabra se analizan como las demás. El documento es un `anyseg.Document` o un objeto con la misma interfaz: `column(name)`, `sentences` (una oración tiene `words`, una palabra tiene `index`) y `set_columns`. El grafo mejorado (la columna `deps`) y los nodos vacíos de un documento CoNLL-U no cambian. Con `probs=True` devuelve las [probabilidades](#probs) del núcleo y de la relación de cada palabra del documento en orden - una lista de pares `(head_prob, deprel_prob)`, y `None` en otro caso. El análisis se hace sin el GIL.
 
 | Parámetro | Tipo | Por defecto | Descripción |
 | :-------- | :--- | :---------- | :---------- |
-| `document` | `anyseg.Document` | - | El documento con categorías gramaticales y rasgos |
+| `document` | `anyseg.Document` | - | El documento con lemas, categorías gramaticales y rasgos |
 | `probs` | `bool` | `False` | Devolver las probabilidades del núcleo y de la relación de las palabras |
 
 Excepciones:
 
 - `ValueError` - una palabra no tiene categoría gramatical, una categoría no es una de las 17 categorías de UD, o las oraciones del documento no se suceden a lo largo de todas sus palabras;
-- `TypeError` - no es un documento (`parse_text` analiza un texto), una columna del documento no es de cadenas, el número de una palabra no es un entero, o `probs` no es un bool.
+- `TypeError` - no es un documento (`parse_text` analiza un texto), una columna del documento no es de cadenas (un lema es una cadena o `None`), el número de una palabra no es un entero, o `probs` no es un bool.
 
 === "Código"
 
@@ -189,21 +189,22 @@ Excepciones:
 { .metric-meta }
 
 ``` {.python .signature}
-parse(words, upos, feats, *, probs=False)
+parse(words, upos, feats, lemmas=None, *, probs=False)
 ```
 
-El núcleo y la relación de cada palabra de la oración en el mismo orden; una oración vacía da una lista vacía. Las palabras llegan con su categoría gramatical y sus rasgos en la anotación de UD, como los da esMorph. La categoría es una de las 17 categorías de UD en mayúsculas (`NOUN`, `VERB`, `X`): con otras etiquetas, en minúsculas o las etiquetas EAGLES de AnCora por ejemplo, el modelo analizaría casi al azar, así que son un error. Los rasgos son un campo de CoNLL-U (`Gender=Fem|Number=Sing`) o un diccionario, como `feats` de un análisis de esMorph; `_`, una cadena vacía, un diccionario vacío o `None` significan sin rasgos. Los rasgos que el modelo no conoce se omiten. El modelo está entrenado con las etiquetas de esMorph quitando una parte de los rasgos, así que se las arregla sin algunos de ellos: sin ningún rasgo el LAS en AnCora dev baja unos 0.9 puntos. El análisis se hace sin el GIL.
+El núcleo y la relación de cada palabra de la oración en el mismo orden; una oración vacía da una lista vacía. Las palabras llegan con su categoría gramatical, sus rasgos y su lema en la anotación de UD, como los da esMorph. La categoría es una de las 17 categorías de UD en mayúsculas (`NOUN`, `VERB`, `X`): con otras etiquetas, en minúsculas o las etiquetas EAGLES de AnCora por ejemplo, el modelo analizaría casi al azar, así que son un error. Los rasgos son un campo de CoNLL-U (`Gender=Fem|Number=Sing`) o un diccionario, como `feats` de un análisis de esMorph; `_`, una cadena vacía, un diccionario vacío o `None` significan sin rasgos. Los rasgos que el modelo no conoce se omiten. El modelo está entrenado con las etiquetas de esMorph quitando una parte de los rasgos, así que se las arregla sin algunos de ellos: sin ningún rasgo el LAS en AnCora dev baja unos 1.0 puntos. El lema es como `lemma` de un análisis de esMorph y se lee como la forma: las mayúsculas no importan, las tildes sí. Una palabra sin lema (`lemmas=None` o `None` para la palabra) se analiza como una palabra con un lema que el modelo no conoce; sin lemas el LAS en AnCora dev baja unos 0.5 puntos. El análisis se hace sin el GIL.
 
 | Parámetro | Tipo | Por defecto | Descripción |
 | :-------- | :--- | :---------- | :---------- |
 | `words` | `Iterable[str]` | - | Las formas de las palabras |
 | `upos` | `Iterable[str]` | - | Las categorías gramaticales de UD |
 | `feats` | `Iterable[str \| Mapping[str, str] \| None]` | - | Los rasgos de UD de cada palabra |
+| `lemmas` | `Iterable[str \| None]` / `None` | `None` | Los lemas de las palabras; sin lemas por defecto |
 | `probs` | `bool` | `False` | Añadir las [probabilidades](#probs) del núcleo y de la relación: cuádruplas en lugar de pares |
 
 Excepciones:
 
-- `ValueError` - las longitudes de `words`, `upos` y `feats` difieren, o una categoría no es una de las 17 categorías de UD;
+- `ValueError` - las longitudes de `words`, `upos`, `feats` y `lemmas` difieren, o una categoría no es una de las 17 categorías de UD;
 - `TypeError` - la entrada no es una colección de cadenas (una cadena en lugar de una lista también es un error) o `probs` no es un bool.
 
 === "Código"
@@ -218,6 +219,7 @@ Excepciones:
             "Definite=Ind|Gender=Fem|Number=Sing|PronType=Art",
             "Gender=Fem|Number=Sing",
         ],
+        ["él", "cantar", "uno", "canción"],
     )
     ```
 
@@ -227,7 +229,7 @@ Excepciones:
     [(2, 'nsubj'), (0, 'root'), (4, 'det'), (2, 'obj')]
     ```
 
-Si el texto ya está dividido en palabras, esMorph les da la morfología en contexto: el primer análisis de cada palabra es el que eligió su modelo de contexto.
+Si el texto ya está dividido en palabras, esMorph les da el lema y la morfología en contexto: el primer análisis de cada palabra es el que eligió su modelo de contexto.
 
 === "Código"
 
@@ -236,7 +238,7 @@ Si el texto ya está dividido en palabras, esMorph les da la morfología en cont
 
     words = ["Los", "niños", "juegan", "en", "el", "parque", "."]
     best = [analyses[0] for analyses in Analyzer().analyze_sentence(words)]
-    parser.parse(words, [a.pos for a in best], [a.feats for a in best])
+    parser.parse(words, [a.pos for a in best], [a.feats for a in best], [a.lemma for a in best])
     ```
 
 === "Resultado"
@@ -258,14 +260,14 @@ Si el texto ya está dividido en palabras, esMorph les da la morfología en cont
 parse_many(sentences, *, probs=False)
 ```
 
-Lo mismo que `parse` para cada oración, pero más rápido: las oraciones de longitudes cercanas se analizan de cuatro en cuatro. Una oración es un trío (formas, categorías gramaticales, rasgos); `probs=True` añade las [probabilidades](#probs), como en `parse`. El análisis se hace sin el GIL en bloques de 256 oraciones; Ctrl+C funciona entre ellos.
+Lo mismo que `parse` para cada oración, pero más rápido: las oraciones de longitudes cercanas se analizan de cuatro en cuatro. Una oración es un trío (formas, categorías gramaticales, rasgos) o una cuádrupla (formas, categorías gramaticales, rasgos, lemas); `probs=True` añade las [probabilidades](#probs), como en `parse`. El análisis se hace sin el GIL en bloques de 256 oraciones; Ctrl+C funciona entre ellos.
 
 | Parámetro | Tipo | Por defecto | Descripción |
 | :-------- | :--- | :---------- | :---------- |
-| `sentences` | `Iterable[tuple[Iterable[str], Iterable[str], Iterable[str \| Mapping[str, str] \| None]]]` | - | Las oraciones, como las toma `parse` |
+| `sentences` | `Iterable[tuple]` | - | Las oraciones, como las toma `parse` |
 | `probs` | `bool` | `False` | Añadir las probabilidades del núcleo y de la relación |
 
-Excepciones: `ValueError` - una oración no son tres colecciones, sus longitudes difieren, o una categoría no es una de las 17 categorías de UD; `TypeError` - la entrada no es una colección de cadenas o `probs` no es un bool.
+Excepciones: `ValueError` - una oración no son tres o cuatro colecciones, sus longitudes difieren, o una categoría no es una de las 17 categorías de UD; `TypeError` - la entrada no es una colección de cadenas o `probs` no es un bool.
 
 === "Código"
 
@@ -273,7 +275,12 @@ Excepciones: `ValueError` - una oración no son tres colecciones, sus longitudes
     parser.parse_many(
         [
             (["¡", "Hola", "!"], ["PUNCT", "INTJ", "PUNCT"], [None, None, None]),
-            (["Llueve", "mucho"], ["VERB", "ADV"], [{"Mood": "Ind", "Person": "3"}, "_"]),
+            (
+                ["Llueve", "mucho"],
+                ["VERB", "ADV"],
+                [{"Mood": "Ind", "Person": "3"}, "_"],
+                ["llover", "mucho"],
+            ),
         ]
     )
     ```
@@ -288,14 +295,16 @@ Excepciones: `ValueError` - una oración no son tres colecciones, sus longitudes
 
 ## Probabilidades { #probs }
 
-Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` del comando) cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.5 % de las palabras con `head_prob` desde 0.99 (el 74 % de las palabras) y en el 39 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.9 puntos por encima de la proporción de núcleos correctos, y la media del producto 3.0 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.4 puntos.
+Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` del comando) cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: `head_prob` del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la [ventana](#tree) y el núcleo que da la construcción del árbol), y `deprel_prob` de la relación con ese núcleo entre las relaciones distintas de `root`; la relación `root` de la raíz la fija la [regla](#tree), y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.6 % de las palabras con `head_prob` desde 0.99 (el 75 % de las palabras) y en el 38 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de `head_prob` está 2.8 puntos por encima de la proporción de núcleos correctos, y la media del producto 2.9 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.2 y 10.9 puntos.
 
 === "Código"
 
     ``` python
     words = ["Vi", "a", "la", "niña", "con", "el", "telescopio", "."]
     best = [analyses[0] for analyses in Analyzer().analyze_sentence(words)]
-    relations = parser.parse(words, [a.pos for a in best], [a.feats for a in best], probs=True)
+    relations = parser.parse(
+        words, [a.pos for a in best], [a.feats for a in best], [a.lemma for a in best], probs=True
+    )
     [
         (word, head, deprel, round(p, 2), round(q, 2))
         for word, (head, deprel, p, q) in zip(words, relations)
@@ -305,10 +314,10 @@ Con `probs=True` (`parse`, `parse_many`, `annotate`, `parse_text`, y `--probs` d
 === "Resultado"
 
     ```
-    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.63), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.91, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
+    [('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.75), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.73), ('.', 1, 'punct', 1.0, 1.0)]
     ```
 
-El telescopio puede ser de la niña: el núcleo de `telescopio` es `Vi` con probabilidad 0.91, y la relación `obj` de `niña` tiene solo 0.63.
+El núcleo de `telescopio` es casi seguro, `Vi` con probabilidad 0.98, y las relaciones lo son menos: `obj` de `niña` tiene 0.75, `obl` de `telescopio`, 0.73.
 
 ## El árbol del análisis { #tree }
 

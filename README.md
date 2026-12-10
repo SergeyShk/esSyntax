@@ -27,12 +27,12 @@
 
 ---
 
-**esSyntax** is a dependency parser of Spanish: a Rust core with a Python API. For every word of a sentence the parser finds its head and the relation between them in the [Universal Dependencies](https://universaldependencies.org/) annotation. The [anySeg](https://sergeyshk.github.io/anySeg/) segmenter splits the text into sentences and words, and the [esMorph](https://sergeyshk.github.io/esMorph/) morphological analyzer gives the parts of speech and features; the model is trained on the treebanks UD Spanish AnCora and GSD and follows the UD guidelines and the conventions of AnCora.
+**esSyntax** is a dependency parser of Spanish: a Rust core with a Python API. For every word of a sentence the parser finds its head and the relation between them in the [Universal Dependencies](https://universaldependencies.org/) annotation. The [anySeg](https://sergeyshk.github.io/anySeg/) segmenter splits the text into sentences and words, and the [esMorph](https://sergeyshk.github.io/esMorph/) morphological analyzer gives the lemmas, parts of speech and features; the model is trained on the treebanks UD Spanish AnCora and GSD and follows the UD guidelines and the conventions of AnCora.
 
-* **[Parser](https://sergeyshk.github.io/esSyntax/parser/)** - the head and the relation of every word of a text, of an anySeg document or of a sentence with its own parts of speech and features; many sentences at once, without the GIL
+* **[Parser](https://sergeyshk.github.io/esSyntax/parser/)** - the head and the relation of every word of a text, of an anySeg document or of a sentence with its own parts of speech, features and lemmas; many sentences at once, without the GIL
 * **[Probabilities](https://sergeyshk.github.io/esSyntax/parser/#probs)** - the probabilities of the head and the relation of every word, which tell reliable relations from doubtful ones
-* **[The essyntax command](https://sergeyshk.github.io/esSyntax/cli/)** - CoNLL-U from text or from CoNLL-U with parts of speech and features, files and streams by paragraphs
-* **[Model](https://sergeyshk.github.io/esSyntax/model/)** - a BiLSTM over the words and their esMorph tags, biaffine heads and a tree with one root; 2.9 MB built into the package
+* **[The essyntax command](https://sergeyshk.github.io/esSyntax/cli/)** - CoNLL-U from text or from CoNLL-U with lemmas, parts of speech and features, files and streams by paragraphs
+* **[Model](https://sergeyshk.github.io/esSyntax/model/)** - a BiLSTM over the words and their esMorph lemmas and tags, biaffine heads and a tree with one root; 3.8 MB built into the package
 * **[Comparison](https://sergeyshk.github.io/esSyntax/performance/)** - quality and speed compared with other parsers of Spanish
 
 ## Installation
@@ -58,9 +58,9 @@ Wheels are built for Linux (Alpine included), macOS and Windows and for the free
 [(2, 'nsubj'), (0, 'root')]
 ```
 
-`parse_text` splits the text into sentences, tokens and words with anySeg, gives the words their lemma, part of speech and features with esMorph, which also splits a verb with clitics into its words (`pónganselo` - `pongan`, `se`, `lo`), and finds the head (the word number from 1, 0 for the root) and the relation of every word; the document keeps the multiword tokens (`del` - `de`, `el`). `parser.annotate(document)` parses an anySeg document that already has its morphology, `parser.parse(words, upos, feats)` parses a sentence with your own parts of speech and features, and `parser.parse_many(sentences)` parses many sentences at once. See the [Parser](https://sergeyshk.github.io/esSyntax/parser/) page.
+`parse_text` splits the text into sentences, tokens and words with anySeg, gives the words their lemma, part of speech and features with esMorph, which also splits a verb with clitics into its words (`pónganselo` - `pongan`, `se`, `lo`), and finds the head (the word number from 1, 0 for the root) and the relation of every word; the document keeps the multiword tokens (`del` - `de`, `el`). `parser.annotate(document)` parses an anySeg document that already has its morphology, `parser.parse(words, upos, feats, lemmas)` parses a sentence with your own parts of speech, features and lemmas, and `parser.parse_many(sentences)` parses many sentences at once. See the [Parser](https://sergeyshk.github.io/esSyntax/parser/) page.
 
-The `essyntax` command comes with the package and parses text from files or the standard input into [CoNLL-U](https://universaldependencies.org/format.html); its input can also be CoNLL-U with your own parts of speech and features (`essyntax -i conllu`):
+The `essyntax` command comes with the package and parses text from files or the standard input into [CoNLL-U](https://universaldependencies.org/format.html); its input can also be CoNLL-U with your own lemmas, parts of speech and features (`essyntax -i conllu`):
 
 ```bash
 echo "Mi madre lava la ropa." | essyntax
