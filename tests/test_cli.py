@@ -257,6 +257,34 @@ def test_conllu_tagged(parser):
     assert [line.split("\t")[2] for line in lines[2:5]] == ["_", "_", "_"]
 
 
+def test_conllu_lemmas(parser):
+    # The lemmas of the input reach the model, as in annotate; `_` is no lemma
+    forms, upos = ["Voy", "a", "casa"], ["VERB", "ADP", "NOUN"]
+    feats = [
+        "Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin",
+        "_",
+        "Gender=Fem|Number=Sing",
+    ]
+    probs = []
+    for lemmas in (["ir", "a", "casa"], ["_", "_", "_"]):
+        rows = zip(forms, lemmas, upos, feats, strict=True)
+        data = "# text = Voy a casa\n" + "".join(
+            f"{i}\t{form}\t{lemma}\t{pos}\t_\t{feat}\t_\t_\t_\t_\n"
+            for i, (form, lemma, pos, feat) in enumerate(rows, 1)
+        )
+        code, out, err = call("-i", "conllu", "--probs", data=(data + "\n").encode())
+        assert (code, err) == (0, "")
+        given = None if lemmas[0] == "_" else lemmas
+        expected = parser.parse(forms, upos, feats, given, probs=True)
+        parsed = [line.split("\t") for line in out.splitlines()[1:4]]
+        assert [row[2] for row in parsed] == lemmas
+        probs.append([row[9] for row in parsed])
+        assert probs[-1] == [
+            f"HeadProb={head:.4f}|DeprelProb={deprel:.4f}" for _, _, head, deprel in expected
+        ]
+    assert probs[0] != probs[1]
+
+
 def test_conllu_untagged(parser):
     # esMorph tags a sentence without parts of speech, a tagged one stays as it is
     untagged = "# newdoc id = x\n" + WORD + "\n2\tduerme\t_\t_\t_\t_\t_\t_\t_\t_\n\n"

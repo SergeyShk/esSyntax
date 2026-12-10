@@ -12,7 +12,7 @@ use crate::kernels::Matrix;
 /// Signature of the model file
 pub(crate) const MAGIC: &[u8; 8] = b"ESSYNTAX";
 /// Format version the crate reads
-pub(crate) const FORMAT: u32 = 1;
+pub(crate) const FORMAT: u32 = 2;
 /// Length of the header: signature, version, CRC32
 pub(crate) const HEADER: usize = 16;
 const MAX_DIM: usize = 4096;
@@ -218,8 +218,13 @@ pub(crate) fn read(data: &[u8]) -> Result<Entries<'_>, Error> {
     };
     let format = reader.u32()?;
     if format != FORMAT {
+        let hint = if format < FORMAT {
+            "a model of an earlier esSyntax version, take data/es-syntax.bin of this version or train the model again"
+        } else {
+            "a model newer than this esSyntax version, update esSyntax"
+        };
         return Err(invalid(&format!(
-            "format version {format}, supported {FORMAT}"
+            "format version {format}, supported {FORMAT}: {hint}"
         )));
     }
     let checksum = reader.u32()?;

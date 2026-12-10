@@ -184,12 +184,12 @@ fn type_error(message: &str, value: &Bound<'_, PyAny>) -> PyErr {
     PyTypeError::new_err(format!("{message}, not {name}"))
 }
 
-/// The strings of the items of a collection: `item(number, item)`
-fn collect(
+/// The values of the items of a collection of strings: `item(number, item)`
+fn collect<T>(
     value: &Bound<'_, PyAny>,
     what: &str,
-    mut item: impl FnMut(usize, Bound<'_, PyAny>) -> PyResult<String>,
-) -> PyResult<Vec<String>> {
+    mut item: impl FnMut(usize, Bound<'_, PyAny>) -> PyResult<T>,
+) -> PyResult<Vec<T>> {
     if value.is_instance_of::<PyString>() {
         return Err(PyTypeError::new_err(format!(
             "{what}: expected a collection of strings, not a string: pass a list"
@@ -215,6 +215,22 @@ fn strings(value: &Bound<'_, PyAny>, what: &str, none: Option<&str>) -> PyResult
     collect(value, what, |number, item| match none {
         Some(none) if item.is_none() => Ok(none.to_owned()),
         _ => string(&item, what, number),
+    })
+}
+
+/// The lemmas of the words: strings or `None` - the lemma is unknown
+fn lemmas(value: &Bound<'_, PyAny>, what: &str) -> PyResult<Vec<Option<String>>> {
+    collect(value, what, |number, item| {
+        if item.is_none() {
+            return Ok(None);
+        }
+        let text = item.cast::<PyString>().map_err(|_| {
+            type_error(
+                &format!("{what}: item {number} must be a string or None"),
+                &item,
+            )
+        })?;
+        lossy(text).map(Some)
     })
 }
 
@@ -285,14 +301,15 @@ fn check_upos(upos: &[String], sentence: Option<usize>) -> PyResult<()> {
     }
 }
 
-/// The words of one sentence: forms, parts of speech and features of one length
-type Sentence = (Vec<String>, Vec<String>, Vec<String>);
+/// The words of one sentence: forms, parts of speech, features and lemmas of one length
+type Sentence = (Vec<String>, Vec<String>, Vec<String>, Vec<Option<String>>);
 
 /// The words of a sentence; `number` - the number of the sentence in `parse_many` for error messages
 fn sentence(
     words: &Bound<'_, PyAny>,
     upos: &Bound<'_, PyAny>,
     feats: &Bound<'_, PyAny>,
+    lemmas: Option<&Bound<'_, PyAny>>,
     number: Option<usize>,
 ) -> PyResult<Sentence> {
     let words = strings(words, "words", None)?;
@@ -308,8 +325,20 @@ fn sentence(
             feats.len()
         )));
     }
+    let lemmas = match lemmas.filter(|lemmas| !lemmas.is_none()) {
+        None => vec![None; words.len()],
+        Some(lemmas) => self::lemmas(lemmas, "lemmas")?,
+    };
+    if lemmas.len() != words.len() {
+        return Err(PyValueError::new_err(format!(
+            "Every word{} must have a lemma or None: {} words, {} lemmas",
+            of_sentence(number),
+            words.len(),
+            lemmas.len()
+        )));
+    }
     check_upos(&upos, number)?;
-    Ok((words, upos, feats))
+    Ok((words, upos, feats, lemmas))
 }
 
 /// Parsing of sentences without the GIL in chunks of `CHUNK`: Ctrl+C works between them. The output
@@ -324,9 +353,14 @@ fn parse_all<'p>(
         let parsed = py.detach(|| {
             let words: Vec<Vec<essyntax::Word<'_>>> = chunk
                 .iter()
-                .map(|(forms, upos, feats)| {
-                    (forms.iter().zip(upos).zip(feats))
-                        .map(|((form, upos), feats)| essyntax::Word::new(form, upos, feats))
+                .map(|(forms, upos, feats, lemmas)| {
+                    (forms.iter().zip(upos).zip(feats).zip(lemmas))
+                        .map(|(((form, upos), feats), lemma)| {
+                            let word = essyntax::Word::new(form, upos, feats);
+                            lemma
+                                .as_deref()
+                                .map_or(word, |lemma| word.with_lemma(lemma))
+                        })
                         .collect()
                 })
                 .collect();
@@ -358,8 +392,8 @@ fn is_document(value: &Bound<'_, PyAny>) -> PyResult<bool> {
 /// Description:
 ///     Finds the head (the number of a word from 1, 0 for the root) and the Universal
 ///     Dependencies relation of every word of a sentence. The input is words with their UD part
-///     of speech and features (as esMorph gives them); parse_text goes from text (anySeg and
-///     esMorph). Without path - the model of the package, trained on the UD treebanks AnCora
+///     of speech, features and lemma (as esMorph gives them); parse_text goes from text (anySeg
+///     and esMorph). Without path - the model of the package, trained on the UD treebanks AnCora
 ///     and GSD (CC BY-SA 4.0). Parsing does not change the parser: it can be shared between
 ///     threads
 ///
@@ -492,10 +526,13 @@ impl Parser {
         }
         check_upos(&upos, None)?;
         let feats = feats(&column("feats")?)?;
-        if upos.len() != forms.len() || feats.len() != forms.len() {
+        let lemmas = lemmas(&column("lemma")?, "lemma")?;
+        if upos.len() != forms.len() || feats.len() != forms.len() || lemmas.len() != forms.len() {
             return Err(PyValueError::new_err(format!(
-                "The columns of the document have different lengths: form {}, upos {}, feats {}",
+                "The columns of the document have different lengths: form {}, lemma {}, upos {}, \
+                 feats {}",
                 forms.len(),
+                lemmas.len(),
                 upos.len(),
                 feats.len()
             )));
@@ -543,7 +580,8 @@ impl Parser {
             sentences.push((
                 forms[range.clone()].to_vec(),
                 upos[range.clone()].to_vec(),
-                feats[range].to_vec(),
+                feats[range.clone()].to_vec(),
+                lemmas[range].to_vec(),
             ));
             next = start + count;
         }
@@ -673,8 +711,9 @@ impl Parser {
     ///
     /// Description:
     ///     The head and the relation of every word in the same order; an empty sentence gives an
-    ///     empty list. The parts of speech and the features are UD tags, as esMorph gives them;
-    ///     features unknown to the model are skipped. Parsing goes without the GIL
+    ///     empty list. The parts of speech, the features and the lemmas are UD tags, as esMorph
+    ///     gives them; features unknown to the model are skipped. A word without a lemma is parsed
+    ///     as one with a lemma unknown to the model. Parsing goes without the GIL
     ///
     /// Arguments:
     ///     words (Iterable[str]): The forms of the words
@@ -682,6 +721,8 @@ impl Parser {
     ///     feats (Iterable[str | Mapping[str, str] | None]): Features in the CoNLL-U notation
     ///         (Gender=Fem|Number=Sing) or a mapping, as feats of esMorph; `_`, an empty string,
     ///         an empty mapping and None are no features
+    ///     lemmas (Iterable[str | None] | None): The lemmas of the words, as lemma of esMorph;
+    ///         None - no lemma
     ///     probs (bool): Add the probabilities of the head and the relation by the model
     ///
     /// Returns:
@@ -693,20 +734,20 @@ impl Parser {
     ///         root, which a rule gives to the word with head 0)
     ///
     /// Raises:
-    ///     ValueError: If the lengths of words, upos and feats differ or a part of speech is not
-    ///         one of the 17 UD parts of speech
+    ///     ValueError: If the lengths of words, upos, feats and lemmas differ or a part of speech is
+    ///         not one of the 17 UD parts of speech
     ///     TypeError: If an input is not a collection of strings or probs is not a bool
     ///
     /// Example:
     ///     >>> parser = Parser()
-    ///     >>> parser.parse(["¡", "Hola", "!"], ["PUNCT", "INTJ", "PUNCT"], [None, None, None])
+    ///     >>> parser.parse(["¡", "Hola", "!"], ["PUNCT", "INTJ", "PUNCT"], [None, None, None], ["¡", "hola", "!"])
     ///     [(2, 'punct'), (0, 'root'), (2, 'punct')]
     ///     >>> [(head, deprel, round(p, 1), round(q, 1)) for head, deprel, p, q in
     ///     ...  parser.parse(["¡", "Hola", "!"], ["PUNCT", "INTJ", "PUNCT"], [None, None, None], probs=True)]
     ///     [(2, 'punct', 1.0, 1.0), (0, 'root', 1.0, 1.0), (2, 'punct', 1.0, 1.0)]
     #[pyo3(
-        signature = (words, upos, feats, *, probs = None),
-        text_signature = "($self, words, upos, feats, *, probs=False)"
+        signature = (words, upos, feats, lemmas = None, *, probs = None),
+        text_signature = "($self, words, upos, feats, lemmas=None, *, probs=False)"
     )]
     fn parse<'py>(
         &self,
@@ -714,10 +755,11 @@ impl Parser {
         words: &Bound<'py, PyAny>,
         upos: &Bound<'py, PyAny>,
         feats: &Bound<'py, PyAny>,
+        lemmas: Option<&Bound<'py, PyAny>>,
         probs: Option<&Bound<'py, PyAny>>,
     ) -> PyResult<Bound<'py, PyList>> {
         let probs = flag(probs, "probs")?;
-        let sentence = sentence(words, upos, feats, None)?;
+        let sentence = sentence(words, upos, feats, lemmas, None)?;
         let relations = parse_all(py, &self.parser, &[sentence])?;
         self.named(py, relations.first().map_or(&[], Vec::as_slice), probs)
     }
@@ -729,8 +771,8 @@ impl Parser {
     ///     parsed four at once. Parsing goes without the GIL
     ///
     /// Arguments:
-    ///     sentences (Iterable[tuple[Iterable[str], Iterable[str], Iterable[str | Mapping[str, str] | None]]]):
-    ///         Sentences - triples (forms, parts of speech, features), as parse takes them
+    ///     sentences (Iterable[tuple]): Sentences - triples (forms, parts of speech, features) or
+    ///         quadruples (forms, parts of speech, features, lemmas), as parse takes them
     ///     probs (bool): Add the probabilities of the head and the relation, as parse does
     ///
     /// Returns:
@@ -738,8 +780,8 @@ impl Parser {
     ///         quadruples, as parse gives them
     ///
     /// Raises:
-    ///     ValueError: If a sentence is not three collections, their lengths differ or a part of
-    ///         speech is not one of the 17 UD parts of speech
+    ///     ValueError: If a sentence is not three or four collections, their lengths differ or a
+    ///         part of speech is not one of the 17 UD parts of speech
     ///     TypeError: If an input is not a collection of strings or probs is not a bool
     ///
     /// Example:
@@ -768,19 +810,23 @@ impl Parser {
                 }
                 _ => {
                     return Err(type_error(
-                        &format!("Sentence {number} must be a triple"),
+                        &format!("Sentence {number} must be a triple or a quadruple"),
                         &item,
                     ));
                 }
             };
-            let [words, upos, feats] = parts.as_slice() else {
-                return Err(PyValueError::new_err(format!(
-                    "Sentence {number}: expected a triple (forms, parts of speech, features), got \
-                     {} items",
-                    parts.len()
-                )));
+            let (words, upos, feats, lemmas) = match parts.as_slice() {
+                [words, upos, feats] => (words, upos, feats, None),
+                [words, upos, feats, lemmas] => (words, upos, feats, Some(lemmas)),
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "Sentence {number}: expected a triple (forms, parts of speech, features) \
+                         or a quadruple with the lemmas, got {} items",
+                        parts.len()
+                    )));
+                }
             };
-            parsed.push(sentence(words, upos, feats, Some(number))?);
+            parsed.push(sentence(words, upos, feats, lemmas, Some(number))?);
         }
         (parse_all(py, &self.parser, &parsed)?.iter())
             .map(|relations| self.named(py, relations, probs))
@@ -791,12 +837,13 @@ impl Parser {
     ///
     /// Description:
     ///     Fills the columns head and deprel of the words of the document; the earlier values are
-    ///     replaced. The parts of speech and the features come from the columns upos and feats:
-    ///     the document must have its morphology, for example from esmorph.Analyzer().annotate,
-    ///     which returns the document with the words of the tokens it splits. The words of
-    ///     multiword tokens are parsed as the other words. The document is an anyseg.Document or
-    ///     an object with the same column, sentences (a sentence has words, a word has index)
-    ///     and set_columns. The enhanced graph (the column deps) and empty nodes do not change.
+    ///     replaced. The parts of speech, the features and the lemmas come from the columns upos,
+    ///     feats and lemma: the document must have its morphology, for example from
+    ///     esmorph.Analyzer().annotate, which returns the document with the words of the tokens it
+    ///     splits; a word without a lemma is parsed as parse does it. The words of multiword
+    ///     tokens are parsed as the other words. The document is an anyseg.Document or an object
+    ///     with the same column, sentences (a sentence has words, a word has index) and
+    ///     set_columns. The enhanced graph (the column deps) and empty nodes do not change.
     ///     Parsing goes without the GIL
     ///
     /// Arguments:

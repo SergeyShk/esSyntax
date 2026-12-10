@@ -45,9 +45,9 @@ Options:
   -i, --input INPUT        input:
                              text - text: a blank line ends a paragraph, the anySeg segmenter
                              finds the tokens, their words and the sentences, esMorph the
-                             parts of speech and the features (default)
-                             conllu - CoNLL-U with parts of speech and features; esMorph tags a
-                             sentence without parts of speech first
+                             lemmas, the parts of speech and the features (default)
+                             conllu - CoNLL-U with lemmas, parts of speech and features; esMorph
+                             tags a sentence without parts of speech first
   -m, --model FILE         esSyntax model file (default: the model of the package)
   -o, --output FILE        write the result to a file
       --probs              add to the MISC of the words the probabilities of the head and the

@@ -35,16 +35,18 @@ if sysconfig.get_config_var("Py_GIL_DISABLED"):
 # only the one pinned in uv.lock
 check = Path(__file__).parents[1] / "data" / "check.conllu"
 (document,) = anyseg.read_conllu(check.read_text(encoding="utf-8"))
-upos, feats = document.column("upos"), document.column("feats")
+upos, feats, lemmas = document.column("upos"), document.column("feats"), document.column("lemma")
 tagged = esmorph.Analyzer().annotate(document)
 total = len(upos)
 upos_diff = sum(a != b for a, b in zip(upos, tagged.column("upos"), strict=True))
 feats_diff = sum(a != b for a, b in zip(feats, tagged.column("feats"), strict=True))
-assert total > 4000 and max(upos_diff, feats_diff) <= total * 0.005, (
+lemmas_diff = sum(a != b for a, b in zip(lemmas, tagged.column("lemma"), strict=True))
+assert total > 4000 and max(upos_diff, feats_diff, lemmas_diff) <= total * 0.005, (
     esmorph.__version__,
     total,
     upos_diff,
     feats_diff,
+    lemmas_diff,
 )
 
 
