@@ -37,10 +37,10 @@ Description:
 
     Speed is measured after quality, every system in its own process in one thread, once the
     1-minute load average is below `--max-load`: words per second on the gold words of AnCora
-    test without loading, the best of two runs (esSyntax together with esMorph tags; slow systems -
-    the first sentences, `SPEED_WORDS`), the time of import and loading (together with the parse
-    of the first sentence: some systems load at the first parse), the peak memory of the process
-    (RSS) and the load average before and after.
+    test without loading, the best of two runs (esSyntax together with esMorph lemmas and tags;
+    slow systems - the first sentences, `SPEED_WORDS`), the time of import and loading (together
+    with the parse of the first sentence: some systems load at the first parse), the peak memory
+    of the process (RSS) and the load average before and after.
 
     Writes results.json (a run of some systems, `--systems`, updates only their results),
     environment.json, the tables tables.md and tables.es.md and the parses in pred/ into the data
@@ -53,8 +53,9 @@ Description:
 Example:
     rm -rf target/compare/wheels
     uvx maturin@1.15.0 build --release --locked -o target/compare/wheels
-    uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.7.0 \\
-        --with anyseg==0.5.0 scripts/compare.py target/compare
+    uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0.dev6 \\
+        --with anyseg==0.6.0.dev7 --index https://test.pypi.org/simple/ \\
+        --index-strategy unsafe-best-match scripts/compare.py target/compare
 """
 
 import argparse
@@ -519,8 +520,8 @@ def gold_document(document: Any, text: list[Sentence]) -> Any:
 
 
 def essyntax_system(data: Path, threads: int | None) -> System:
-    """esSyntax: esMorph tags in context of the document of the gold tokens and its parse
-    (annotate); raw text - parse_text"""
+    """esSyntax: esMorph lemmas and tags in context of the document of the gold tokens and its
+    parse (annotate); raw text - parse_text"""
     from anyseg import Document
     from esmorph import Analyzer
 
@@ -536,17 +537,19 @@ def essyntax_system(data: Path, threads: int | None) -> System:
             return annotated
         # esMorph splits a few tokens otherwise than the gold words (`Al` - `A el`, `m.36` -
         # `m. 36`): their gold words get the first analysis of the word
-        upos, feats = [], []
+        lemmas, upos, feats = [], [], []
         for token, found in zip(document.tokens, annotated.tokens, strict=True):
             if len(found.words) == len(token.words):
+                lemmas += [word.lemma for word in found.words]
                 upos += [word.upos for word in found.words]
                 feats += [word.feats for word in found.words]
                 continue
             for word in token.words:
                 best = morph.analyze(word.form)[0]
+                lemmas.append(best.lemma)
                 upos.append(best.pos)
                 feats.append(feats_string(best.feats))
-        document.set_columns(upos=upos, feats=feats)
+        document.set_columns(lemma=lemmas, upos=upos, feats=feats)
         return document
 
     def parse(text: list[Sentence]) -> object:

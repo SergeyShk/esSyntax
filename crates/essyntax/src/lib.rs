@@ -14,12 +14,14 @@ pub use error::Error;
 use kernels::BATCH;
 use model::{Input, Model};
 
-/// Word of a sentence with UD morphology; made by [`Word::new`]
+/// Word of a sentence with UD morphology; made by [`Word::new`], the lemma - by [`Word::with_lemma`]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Word<'a> {
     /// Form of the word as in the text
     pub form: &'a str,
+    /// Lemma as esMorph gives it; `None` and a lemma unknown to the model get the row of an unknown lemma
+    pub lemma: Option<&'a str>,
     /// UD part of speech (`NOUN`, `VERB`, ...), one of the 17 in capitals; a part of speech unknown to the
     /// model is parsed as `X`
     pub upos: &'a str,
@@ -28,10 +30,24 @@ pub struct Word<'a> {
 }
 
 impl<'a> Word<'a> {
-    /// Word from its form, part of speech and features
+    /// Word from its form, part of speech and features, without a lemma
     #[must_use]
     pub fn new(form: &'a str, upos: &'a str, feats: &'a str) -> Self {
-        Word { form, upos, feats }
+        Word {
+            form,
+            lemma: None,
+            upos,
+            feats,
+        }
+    }
+
+    /// The same word with a lemma
+    #[must_use]
+    pub fn with_lemma(self, lemma: &'a str) -> Self {
+        Word {
+            lemma: Some(lemma),
+            ..self
+        }
     }
 }
 
@@ -133,6 +149,7 @@ impl Parser {
                 (words.as_ref().iter())
                     .map(|word| Input {
                         form: word.form,
+                        lemma: word.lemma,
                         upos: word.upos,
                         feats: word.feats,
                     })
@@ -180,6 +197,7 @@ mod tests {
     const RELATIONS: [&str; 5] = ["root", "nsubj", "obj", "punct", "obl:arg"];
 
     /// Entries of a model with random weights: `int8` - matrices of int8 by rows, `word_dim` 0 - no words
+    /// and no lemmas (the lemma embedding has the same size)
     fn items(layers: usize, word_dim: usize, int8: bool) -> Vec<(&'static str, Item<'static>)> {
         let (hidden, suffix_dim, tag_dim, arc, rel) = (8, 3, 4, 6, 5);
         let mut rng = Rng(0x2545_f491_4f6c_dd1d);
@@ -198,6 +216,7 @@ mod tests {
                 Item::Numbers(vec![
                     hidden as u32,
                     layers as u32,
+                    word_dim as u32,
                     word_dim as u32,
                     3,
                     4,
@@ -230,8 +249,13 @@ mod tests {
                 Item::Strings(vec!["la", "niña", "lee", "un", "libro", "."]),
             ));
             out.push(("embed.word", matrix(8, word_dim)));
+            out.push((
+                "vocab.lemmas",
+                Item::Strings(vec!["el", "niño", "leer", "uno", "libro", "."]),
+            ));
+            out.push(("embed.lemma", matrix(8, word_dim)));
         }
-        let mut din = word_dim + model::SUFFIXES * suffix_dim + 2 * tag_dim;
+        let mut din = 2 * word_dim + model::SUFFIXES * suffix_dim + 2 * tag_dim;
         for layer in 0..layers {
             for direction in ["forward", "backward"] {
                 let prefix = format!("lstm.{layer}.{direction}");
@@ -268,20 +292,23 @@ mod tests {
                     "La",
                     "DET",
                     "Definite=Def|Gender=Fem|Number=Sing|PronType=Art",
-                ),
-                w("niña", "NOUN", "Gender=Fem|Number=Sing"),
+                )
+                .with_lemma("el"),
+                w("niña", "NOUN", "Gender=Fem|Number=Sing").with_lemma("niño"),
                 w(
                     "lee",
                     "VERB",
                     "Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin",
-                ),
+                )
+                .with_lemma("leer"),
                 w(
                     "un",
                     "DET",
                     "Definite=Ind|Gender=Masc|Number=Sing|PronType=Art",
-                ),
-                w("libro", "NOUN", "Gender=Masc|Number=Sing"),
-                w(".", "PUNCT", "_"),
+                )
+                .with_lemma("uno"),
+                w("libro", "NOUN", "Gender=Masc|Number=Sing").with_lemma("libro"),
+                w(".", "PUNCT", "_").with_lemma("."),
             ],
             vec![w("Ñandú", "PROPN", "Gender=Masc|Foo=Bar"), w("", "X", "")],
             vec![w("yo", "PRON", "Number=Sing")],
@@ -447,9 +474,19 @@ mod tests {
         let good = model(1, 5, false);
         assert!(format_error(b"").contains("signature"));
         assert!(format_error(b"ESSYNTAX").contains("truncated"));
+        // A model of format 1 (esSyntax 0.1-0.2, without lemmas) and a model newer than the crate - with a hint
         let mut version = good.clone();
-        version[8] = 2;
-        assert!(format_error(&version).contains("format version 2"));
+        version[8] = 1;
+        assert_eq!(
+            format_error(&version),
+            "format version 1, supported 2: a model of an earlier esSyntax version, take \
+             data/es-syntax.bin of this version or train the model again"
+        );
+        version[8] = 3;
+        assert!(
+            format_error(&version)
+                .ends_with("a model newer than this esSyntax version, update esSyntax")
+        );
         let mut flipped = good.clone();
         let last = flipped.len() - 1;
         flipped[last] ^= 1;
@@ -490,8 +527,12 @@ mod tests {
         nan.push(("label.bias", Item::F32(1, 5, vec![f32::NAN; 5])));
         assert!(format_error(&file(&nan)).contains("NaN"));
         let mut config = items(1, 5, false);
-        config[0] = ("config", Item::Numbers(vec![8, 9, 5, 3, 4, 6, 5, 12]));
-        assert!(format_error(&file(&config)).contains("config"));
+        config[0] = ("config", Item::Numbers(vec![8, 9, 5, 5, 3, 4, 6, 5, 12]));
+        assert!(format_error(&file(&config)).contains("wrong sizes in config"));
+        // Config of format 1: eight numbers, no size of the lemma
+        config[0] = ("config", Item::Numbers(vec![8, 1, 5, 3, 4, 6, 5, 12]));
+        assert!(format_error(&file(&config)).contains("config does not have 9 numbers"));
+        assert!(without("embed.lemma").contains("no entry embed.lemma"));
     }
 
     #[test]
@@ -502,11 +543,49 @@ mod tests {
     }
 
     #[test]
+    fn lemma_is_read_like_form() {
+        let parser = Parser::from_bytes(&model(1, 5, false)).unwrap();
+        let embed = |lemma| {
+            (parser.model).embed(&[model::Input {
+                form: "Niño",
+                lemma,
+                upos: "NOUN",
+                feats: "_",
+            }])
+        };
+        // The lemma gets the key of the vocabulary as a form does: case, combining marks
+        assert_eq!(embed(Some("NIÑO")), embed(Some("niño")));
+        assert_eq!(embed(Some("nin\u{303}o")), embed(Some("niño")));
+        // An unknown lemma and no lemma - the unknown row
+        assert_eq!(embed(Some("perro")), embed(None));
+        assert_ne!(embed(Some("niño")), embed(None));
+        // Without the table of lemmas the lemma is not read
+        let parser = Parser::from_bytes(&model(1, 0, false)).unwrap();
+        let word = Word::new("Niño", "NOUN", "_");
+        assert_eq!(
+            parser.parse(&[word]),
+            parser.parse(&[word.with_lemma("niño")])
+        );
+    }
+
+    #[test]
+    fn with_lemma_keeps_the_word() {
+        let word = Word::new("lee", "VERB", "Tense=Pres");
+        assert_eq!(word.lemma, None);
+        let with = word.with_lemma("leer");
+        assert_eq!(
+            (with.form, with.lemma, with.upos, with.feats),
+            ("lee", Some("leer"), "VERB", "Tense=Pres")
+        );
+    }
+
+    #[test]
     fn unknown_upos_is_parsed_as_x() {
         let parser = Parser::from_bytes(&model(1, 5, false)).unwrap();
         let embed = |upos| {
             (parser.model).embed(&[model::Input {
                 form: "niña",
+                lemma: None,
                 upos,
                 feats: "_",
             }])

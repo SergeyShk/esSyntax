@@ -2,7 +2,7 @@
 
 ![esSyntax](img/essyntax.svg)
 
-**esSyntax** es un analizador sintáctico de dependencias del español: un núcleo en Rust con API para Python. Para cada palabra de una oración el analizador encuentra la palabra de la que depende y la relación entre ambas en la anotación de [Universal Dependencies](https://universaldependencies.org/). El segmentador [anySeg](https://sergeyshk.github.io/anySeg/) divide el texto en oraciones y palabras, y el analizador morfológico [esMorph](https://sergeyshk.github.io/esMorph/es/) da las categorías gramaticales y los rasgos.
+**esSyntax** es un analizador sintáctico de dependencias del español: un núcleo en Rust con API para Python. Para cada palabra de una oración el analizador encuentra la palabra de la que depende y la relación entre ambas en la anotación de [Universal Dependencies](https://universaldependencies.org/). El segmentador [anySeg](https://sergeyshk.github.io/anySeg/) divide el texto en oraciones y palabras, y el analizador morfológico [esMorph](https://sergeyshk.github.io/esMorph/es/) da los lemas, las categorías gramaticales y los rasgos.
 
 ## Funciones
 
@@ -20,7 +20,7 @@
 
     ---
 
-    El comando `essyntax`: CoNLL-U a partir de texto o de CoNLL-U con categorías gramaticales y rasgos, archivos y flujos por párrafos
+    El comando `essyntax`: CoNLL-U a partir de texto o de CoNLL-U con lemas, categorías gramaticales y rasgos, archivos y flujos por párrafos
 
     [:octicons-arrow-right-24: El comando essyntax](cli.md)
 
@@ -28,7 +28,7 @@
 
     ---
 
-    Una BiLSTM sobre las palabras y sus etiquetas de esMorph, núcleos biafines y un árbol con una sola raíz, entrenada con UD Spanish AnCora y GSD; 2.9 MB dentro del paquete
+    Una BiLSTM sobre las palabras y sus lemas y etiquetas de esMorph, núcleos biafines y un árbol con una sola raíz, entrenada con UD Spanish AnCora y GSD; 3.8 MB dentro del paquete
 
     [:octicons-arrow-right-24: Modelo](model.md)
 
@@ -44,9 +44,9 @@
 
 ## Cómo funciona { #how }
 
-Una oración pasa por tres pasos: el segmentador anySeg divide el texto en tokens y sus palabras (`del` es `de` + `el`), el analizador morfológico esMorph da a cada palabra su categoría gramatical y sus rasgos - género, número, persona, modo - y esSyntax usa las palabras y sus etiquetas para encontrar de qué palabra depende cada palabra y cómo: el sujeto depende del verbo, un determinante de su sustantivo, una preposición de la palabra que introduce.
+Una oración pasa por tres pasos: el segmentador anySeg divide el texto en tokens y sus palabras (`del` es `de` + `el`), el analizador morfológico esMorph da a cada palabra su lema, su categoría gramatical y sus rasgos - género, número, persona, modo - y esSyntax usa las palabras, sus lemas y sus etiquetas para encontrar de qué palabra depende cada palabra y cómo: el sujeto depende del verbo, un determinante de su sustantivo, una preposición de la palabra que introduce.
 
-![Cómo esSyntax analiza una oración: el texto, las palabras, las categorías y los rasgos, el árbol de dependencias](img/pipeline.svg)
+![Cómo esSyntax analiza una oración: el texto, las palabras, sus lemas, categorías y rasgos, el árbol de dependencias](img/pipeline.svg)
 
 ## Instalación
 

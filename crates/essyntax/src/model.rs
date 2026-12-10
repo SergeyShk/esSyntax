@@ -83,6 +83,7 @@ impl Table {
 /// Word at the input of the model
 pub(crate) struct Input<'a> {
     pub form: &'a str,
+    pub lemma: Option<&'a str>,
     pub upos: &'a str,
     pub feats: &'a str,
 }
@@ -104,6 +105,8 @@ pub(crate) struct Model {
     hidden: usize,
     max_feats: usize,
     words: Option<Table>,
+    /// Lemmas: a word without a lemma gets the unknown row
+    lemmas: Option<Table>,
     suffixes: Table,
     upos: Table,
     /// Row of a part of speech unknown to the model at a word: `X`, if the vocabulary has it (the model
@@ -139,6 +142,7 @@ impl Model {
             hidden,
             layers,
             word_dim,
+            lemma_dim,
             suffix_dim,
             tag_dim,
             arc_dim,
@@ -146,25 +150,27 @@ impl Model {
             max_feats,
         ] = config.as_slice()
         else {
-            return Err(invalid("config does not have 8 numbers"));
+            return Err(invalid("config does not have 9 numbers"));
         };
         let [
             hidden,
             layers,
             word_dim,
+            lemma_dim,
             suffix_dim,
             tag_dim,
             arc_dim,
             rel_dim,
             max_feats,
         ] = [
-            hidden, layers, word_dim, suffix_dim, tag_dim, arc_dim, rel_dim, max_feats,
+            hidden, layers, word_dim, lemma_dim, suffix_dim, tag_dim, arc_dim, rel_dim, max_feats,
         ]
         .map(|value| value as usize);
         if [hidden, suffix_dim, tag_dim, arc_dim, rel_dim]
             .iter()
             .any(|&value| value == 0 || value > 1024)
             || word_dim > 1024
+            || lemma_dim > 1024
             || !(1..=4).contains(&layers)
             || !(1..=64).contains(&max_feats)
         {
@@ -180,12 +186,22 @@ impl Model {
         } else {
             None
         };
+        let lemmas = if lemma_dim > 0 {
+            Some(Table::read(
+                &mut entries,
+                "vocab.lemmas",
+                "embed.lemma",
+                lemma_dim,
+            )?)
+        } else {
+            None
+        };
         let suffixes = Table::read(&mut entries, "vocab.suffixes", "embed.suffix", suffix_dim)?;
         let upos = Table::read(&mut entries, "vocab.upos", "embed.upos", tag_dim)?;
         let unknown_upos = upos.number("X");
         let feats = Table::read(&mut entries, "vocab.feats", "embed.feats", tag_dim)?;
         let mut lstm = Vec::with_capacity(layers);
-        let mut din = word_dim + SUFFIXES * suffix_dim + 2 * tag_dim;
+        let mut din = word_dim + lemma_dim + SUFFIXES * suffix_dim + 2 * tag_dim;
         for layer in 0..layers {
             let mut cell = |direction: &str| -> Result<Lstm, Error> {
                 let prefix = format!("lstm.{layer}.{direction}");
@@ -238,6 +254,7 @@ impl Model {
             hidden,
             max_feats,
             words,
+            lemmas,
             suffixes,
             upos,
             unknown_upos,
@@ -262,12 +279,14 @@ impl Model {
 
     fn input_dim(&self) -> usize {
         self.words.as_ref().map_or(0, |table| table.rows.cols)
+            + self.lemmas.as_ref().map_or(0, |table| table.rows.cols)
             + SUFFIXES * self.suffixes.rows.cols
             + self.upos.rows.cols
             + self.feats.rows.cols
     }
 
-    /// Input of the BiLSTM: the root (unknown rows, no features) and the words - `(n + 1) × din`
+    /// Input of the BiLSTM: the root (unknown rows, no features) and the words - `(n + 1) × din`; a lemma
+    /// is looked up in its vocabulary as a form is
     pub(crate) fn embed(&self, words: &[Input<'_>]) -> Vec<f32> {
         let din = self.input_dim();
         let mut x = vec![0.0f32; (words.len() + 1) * din];
@@ -277,6 +296,13 @@ impl Model {
             let normal = word.map(|word| normalize(word.form));
             if let Some(table) = &self.words {
                 let number = normal.as_deref().map_or(UNKNOWN, |form| table.number(form));
+                let (head, rest) = std::mem::take(&mut out).split_at_mut(table.rows.cols);
+                head.copy_from_slice(table.row(number));
+                out = rest;
+            }
+            if let Some(table) = &self.lemmas {
+                let lemma = word.and_then(|word| word.lemma);
+                let number = lemma.map_or(UNKNOWN, |lemma| table.number(&normalize(lemma)));
                 let (head, rest) = std::mem::take(&mut out).split_at_mut(table.rows.cols);
                 head.copy_from_slice(table.row(number));
                 out = rest;

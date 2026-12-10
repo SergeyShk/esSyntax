@@ -29,6 +29,7 @@ FEATS = [
     "Gender=Masc|Number=Sing",
     None,
 ]
+LEMMAS = ["el", "niña", "leer", "uno", "libro", "."]
 
 
 @pytest.fixture(scope="module")
@@ -92,12 +93,33 @@ def test_parse_feats_mapping(parser):
 
 
 def test_parse_esmorph_analyses(parser):
-    # Ready words: the tags of esMorph in context, the features as a mapping
+    # Ready words: the lemmas and the tags of esMorph in context, the features as a mapping
     words = ["El", "gato", "duerme", "en", "el", "sofá", "."]
     best = [analyses[0] for analyses in Analyzer().analyze_sentence(words)]
-    relations = parser.parse(words, [a.pos for a in best], [a.feats for a in best])
+    relations = parser.parse(
+        words, [a.pos for a in best], [a.feats for a in best], [a.lemma for a in best]
+    )
     document = parser.parse_text("El gato duerme en el sofá.")
     assert relations == list(zip(document.column("head"), document.column("deprel"), strict=True))
+
+
+def test_parse_lemmas(parser):
+    with_lemmas = parser.parse(WORDS, UPOS, FEATS, LEMMAS, probs=True)
+    without = parser.parse(WORDS, UPOS, FEATS, probs=True)
+    # The lemma reaches the model: the probabilities differ
+    assert with_lemmas != without
+    assert parser.parse(WORDS, UPOS, FEATS, lemmas=LEMMAS, probs=True) == with_lemmas
+    assert parser.parse(WORDS, UPOS, FEATS, (x for x in LEMMAS), probs=True) == with_lemmas
+    # None is no lemma, as a lemma unknown to the model
+    assert parser.parse(WORDS, UPOS, FEATS, None, probs=True) == without
+    assert parser.parse(WORDS, UPOS, FEATS, [None] * 6, probs=True) == without
+    assert parser.parse(WORDS, UPOS, FEATS, ["zzzz"] * 6, probs=True) == without
+    # The lemma is read as a form: case and combining marks do not matter
+    marked = ["EL", "nin\N{COMBINING TILDE}a", "leer", "uno", "libro", "."]
+    assert parser.parse(WORDS, UPOS, FEATS, marked, probs=True) == with_lemmas
+    mixed = parser.parse(WORDS, UPOS, FEATS, ["el", None, "leer", None, "libro", "."], probs=True)
+    assert mixed not in (with_lemmas, without)
+    assert parser.parse([], [], [], []) == []
 
 
 def test_root_relation_only_at_root(parser):
@@ -134,11 +156,12 @@ def test_parse_probs(parser):
         assert head != 0 or deprel_prob == 1
     assert parser.parse_many([(WORDS, UPOS, FEATS)] * 2, probs=True) == [scored, scored]
     assert parser.parse([], [], [], probs=True) == []
-    # A doubtful head: "con el telescopio" goes with "vi" or with "niña"
-    words = ["Vi", "a", "la", "niña", "con", "el", "telescopio"]
-    upos = ["VERB", "ADP", "DET", "NOUN", "ADP", "DET", "NOUN"]
-    feats = ["Tense=Past", None, "Gender=Fem", "Gender=Fem", None, "Gender=Masc", "Gender=Masc"]
-    assert parser.parse(words, upos, feats, probs=True)[6][2] < 0.95
+    # A doubtful head: "en la mesa" goes with "Encontré", "carta" or "abogado"
+    words = ["Encontré", "la", "carta", "de", "el", "abogado", "en", "la", "mesa"]
+    upos = ["VERB", "DET", "NOUN", "ADP", "DET", "NOUN", "ADP", "DET", "NOUN"]
+    fem, masc = "Gender=Fem", "Gender=Masc"
+    feats = ["Tense=Past", fem, fem, None, masc, masc, None, fem, fem]
+    assert parser.parse(words, upos, feats, probs=True)[8][2] < 0.95
 
 
 def test_forms_read_as_esmorph(parser):
@@ -175,11 +198,14 @@ def test_parse_many_matches_parse(parser):
     sentences = [
         (WORDS, UPOS, FEATS),
         ([], [], []),
-        (["¡", "Hola", "!"], ["PUNCT", "INTJ", "PUNCT"], ["_", "_", "_"]),
-        (["casa"] * 40, ["NOUN"] * 40, ["Gender=Fem|Number=Sing"] * 40),
+        (["¡", "Hola", "!"], ["PUNCT", "INTJ", "PUNCT"], ["_", "_", "_"], ["¡", "hola", "!"]),
+        (["casa"] * 40, ["NOUN"] * 40, ["Gender=Fem|Number=Sing"] * 40, None),
+        (WORDS, UPOS, FEATS, LEMMAS),
     ]
+    many = parser.parse_many(sentences, probs=True)
+    assert many == [parser.parse(*sentence, probs=True) for sentence in sentences]
+    assert many[0] != many[4]
     many = parser.parse_many(sentences)
-    assert many == [parser.parse(*sentence) for sentence in sentences]
     assert parser.parse_many([]) == []
     assert parser.parse_many(iter(sentences[:1])) == many[:1]
 
@@ -199,6 +225,18 @@ def test_parse_many_matches_parse(parser):
             "'PNCT' of word 1: expected one of the 17",
         ),
         ((["niña"], [""], ["_"]), ValueError, "unknown part of speech '' of word 0"),
+        ((["niña"], ["NOUN"], ["_"], ["niño", "casa"]), ValueError, "1 words, 2 lemmas"),
+        ((["niña"], ["NOUN"], ["_"], "niño"), TypeError, "lemmas: .*not a string"),
+        (
+            (["niña"], ["NOUN"], ["_"], 5),
+            TypeError,
+            "lemmas: expected a collection of strings, not int",
+        ),
+        (
+            (["niña"], ["NOUN"], ["_"], [5]),
+            TypeError,
+            "lemmas: item 0 must be a string or None, not int",
+        ),
     ],
 )
 def test_parse_errors(parser, args, error, message):
@@ -210,8 +248,10 @@ def test_parse_errors(parser, args, error, message):
     ("sentences", "error", "message"),
     [
         (5, TypeError, "Expected a collection of sentences, not int"),
-        (["abc"], TypeError, "Sentence 0 must be a triple, not str"),
+        (["abc"], TypeError, "Sentence 0 must be a triple or a quadruple, not str"),
         ([(WORDS, UPOS)], ValueError, "got 2 items"),
+        ([(WORDS, UPOS, FEATS, LEMMAS, None)], ValueError, "got 5 items"),
+        ([(WORDS, UPOS, FEATS, LEMMAS[:2])], ValueError, "of sentence 0 .*6 words, 2 lemmas"),
         ([(WORDS, UPOS, FEATS[:2])], ValueError, "Every word of sentence 0 .*2 features"),
         (
             [(WORDS, UPOS, FEATS), (["La", "niña"], ["DET", "noun"], ["_", "_"])],
@@ -231,11 +271,13 @@ def test_annotate(parser):
     relations = sentence_relations(document)
     assert all(is_tree(sentence) for sentence in relations)
     upos, feats = document.column("upos"), document.column("feats")
+    lemmas = document.column("lemma")
     expected = parser.parse_many(
         (
             [word.form for word in sentence.words],
             [upos[word.index] for word in sentence.words],
             [feats[word.index] for word in sentence.words],
+            [lemmas[word.index] for word in sentence.words],
         )
         for sentence in document.sentences
     )
@@ -300,14 +342,16 @@ class Sentence:
 class FakeDocument:
     """A document by the protocol of anySeg: the columns and the sentences are given"""
 
-    def __init__(self, sentences, upos=None):
+    def __init__(self, sentences, upos=None, lemmas=None):
         self.forms = WORDS[:4]
         self.upos = upos or UPOS[:4]
+        self.lemmas = lemmas or LEMMAS[:4]
         self.sentences = sentences
         self.columns = {}
 
     def column(self, name):
-        return {"form": self.forms, "upos": self.upos, "feats": FEATS[:4]}[name]
+        columns = {"form": self.forms, "lemma": self.lemmas, "upos": self.upos, "feats": FEATS[:4]}
+        return columns[name]
 
     def set_columns(self, **columns):
         self.columns = columns
@@ -318,6 +362,22 @@ def test_annotate_protocol(parser):
     parser.annotate(document)
     assert set(document.columns) == {"head", "deprel"}
     assert len(document.columns["head"]) == 4
+
+
+def test_annotate_lemmas(parser):
+    # The lemmas come from the column lemma; a word without a lemma (None, as in anySeg) - as in parse
+    document = FakeDocument([Sentence([0, 1, 2, 3])])
+    assert parser.annotate(document, probs=True) == [
+        (head, deprel)
+        for _, _, head, deprel in parser.parse(
+            WORDS[:4], UPOS[:4], FEATS[:4], LEMMAS[:4], probs=True
+        )
+    ]
+    document = FakeDocument([Sentence([0, 1, 2, 3])], lemmas=[None] * 4)
+    assert parser.annotate(document, probs=True) == [
+        (head, deprel)
+        for _, _, head, deprel in parser.parse(WORDS[:4], UPOS[:4], FEATS[:4], probs=True)
+    ]
 
 
 @pytest.mark.parametrize(
@@ -347,6 +407,9 @@ def test_annotate_bad_types(parser):
         TypeError, match="The sentences of the document must be a collection, not int"
     ):
         parser.annotate(document)
+    document = FakeDocument([Sentence([0, 1, 2, 3])], lemmas=["el", 5, "leer", "uno"])
+    with pytest.raises(TypeError, match="lemma: item 1 must be a string or None, not int"):
+        parser.annotate(document)
 
 
 def test_annotate_bad_columns(parser):
@@ -357,7 +420,10 @@ def test_annotate_bad_columns(parser):
     with pytest.raises(ValueError, match="have no parts of speech"):
         parser.annotate(document)
     document = FakeDocument([Sentence([0, 1, 2])], upos=["DET", "NOUN", "VERB"])
-    with pytest.raises(ValueError, match="different lengths: form 4, upos 3, feats 4"):
+    with pytest.raises(ValueError, match="different lengths: form 4, lemma 4, upos 3, feats 4"):
+        parser.annotate(document)
+    document = FakeDocument([Sentence([0, 1, 2, 3])], lemmas=["el"])
+    with pytest.raises(ValueError, match="different lengths: form 4, lemma 1, upos 4, feats 4"):
         parser.annotate(document)
 
 
@@ -370,7 +436,8 @@ def test_surrogates(parser):
 
 def test_annotate_generator_columns(parser):
     document = FakeDocument([Sentence([0, 1, 2, 3])])
-    document.column = lambda name: iter({"form": WORDS, "upos": UPOS, "feats": FEATS}[name][:4])
+    columns = {"form": WORDS, "lemma": LEMMAS, "upos": UPOS, "feats": FEATS}
+    document.column = lambda name: iter(columns[name][:4])
     parser.annotate(document)
     assert len(document.columns["head"]) == 4
 
@@ -407,6 +474,7 @@ def test_annotate_probs(parser):
             [word.form for word in sentence.words],
             [word.upos for word in sentence.words],
             [word.feats for word in sentence.words],
+            [word.lemma for word in sentence.words],
         )
         for sentence in document.sentences
     ]
@@ -588,6 +656,15 @@ def test_model_errors(tmp_path):
     other.write_bytes(b"not a model")
     with pytest.raises(ValueError, match="no signature"):
         Parser(other)
+    # A model of format 1 (esSyntax 0.1-0.2, without lemmas) is not read
+    old = tmp_path / "old.bin"
+    data = bytearray(MODEL.read_bytes())
+    data[8:12] = (1).to_bytes(4, "little")
+    old.write_bytes(bytes(data))
+    with pytest.raises(
+        ValueError, match="format version 1, supported 2: a model of an earlier esSyntax version"
+    ):
+        Parser(old)
 
 
 def test_sources(parser):
@@ -638,12 +715,15 @@ def test_esmorph_tags_match_training():
     # give the same. The file has heads, so esMorph keeps its words and tags them by their tokens
     (document,) = read_conllu((ROOT / "data" / "check.conllu").read_text(encoding="utf-8"))
     upos, feats = document.column("upos"), document.column("feats")
+    lemmas = document.column("lemma")
     tagged = Analyzer().annotate(document)
     pairs = list(zip(upos, feats, tagged.column("upos"), tagged.column("feats"), strict=True))
     total = len(pairs)
     upos_diff = sum(before != after for before, _, after, _ in pairs)
     feats_diff = sum(before != after for _, before, _, after in pairs)
+    lemmas_diff = sum(a != b for a, b in zip(lemmas, tagged.column("lemma"), strict=True))
     assert total > 4000
+    assert lemmas_diff <= total * 0.005, f"lemmas differ in {lemmas_diff} of {total} words"
     assert upos_diff <= total * 0.005, f"parts of speech differ in {upos_diff} of {total} words"
     assert feats_diff <= total * 0.005, f"features differ in {feats_diff} of {total} words"
     # The relation of a clitic follows its case: a shift in the case of the pronouns, a small share

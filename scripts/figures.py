@@ -37,6 +37,7 @@ CONFIG = (
     "hidden",
     "layers",
     "word_dim",
+    "lemma_dim",
     "suffix_dim",
     "tag_dim",
     "arc_dim",
@@ -95,13 +96,19 @@ TEXTS: dict[str, dict[str, Any]] = {
         "steps": (
             "1. Text",
             "2. anySeg splits the text into words: «{token}» is {words}",
-            "3. esMorph gives every word its part of speech and features",
+            "3. esMorph gives every word its lemma, part of speech and features",
             "4. esSyntax finds the word every word depends on and names the relation",
         ),
         "root": "ROOT",
         "model": (
-            ("form in lowercase", "endings 1-4", "UPOS of esMorph", "features of esMorph"),
-            "{words} words",
+            (
+                "form in lowercase",
+                "lemma of esMorph",
+                "endings 1-4",
+                "UPOS of esMorph",
+                "features of esMorph",
+            ),
+            ("{words} words", "{lemmas} lemmas"),
             "word vector: {din}",
             "BiLSTM {layers} {x} {hidden}, both directions: {out} per word",
             ("head MLP: {arc} and {arc}", "relation MLP: {rel} and {rel}"),
@@ -163,13 +170,19 @@ TEXTS: dict[str, dict[str, Any]] = {
         "steps": (
             "1. Texto",
             "2. anySeg divide el texto en palabras: «{token}» es {words}",
-            "3. esMorph da a cada palabra su categoría y sus rasgos",
+            "3. esMorph da a cada palabra su lema, su categoría y sus rasgos",
             "4. esSyntax encuentra la palabra de la que depende cada palabra y la relación",
         ),
         "root": "RAÍZ",
         "model": (
-            ("forma en minúsculas", "terminaciones 1-4", "UPOS de esMorph", "rasgos de esMorph"),
-            "{words} palabras",
+            (
+                "forma en minúsculas",
+                "lema de esMorph",
+                "terminaciones 1-4",
+                "UPOS de esMorph",
+                "rasgos de esMorph",
+            ),
+            ("{words} palabras", "{lemmas} lemas"),
             "vector de la palabra: {din}",
             "BiLSTM {layers} {x} {hidden}, en ambos sentidos: {out} por palabra",
             ("MLP del núcleo: {arc} y {arc}", "MLP de la relación: {rel} y {rel}"),
@@ -269,7 +282,7 @@ class Numpy:
         self.config = dict(zip(CONFIG, self.e["config"], strict=True))
         self.index = {
             name: {text: i + 2 for i, text in enumerate(self.e[f"vocab.{name}"])}
-            for name in ("words", "suffixes", "upos", "feats")
+            for name in ("words", "lemmas", "suffixes", "upos", "feats")
         }
 
     def row(self, table: str, matrix: str, key: str | None) -> np.ndarray:
@@ -283,7 +296,8 @@ class Numpy:
             form = None if word is None else word["form"].lower()
             # Endings of length 1-4 with the word-start mark: a short form is whole with the mark
             ends = [None if form is None else f"{k}:{('^' + form)[-k:]}" for k in range(1, 5)]
-            parts = [self.row("words", "word", form)]
+            lemma = None if word is None else word["lemma"].lower()
+            parts = [self.row("words", "word", form), self.row("lemmas", "lemma", lemma)]
             parts += [self.row("suffixes", "suffix", end) for end in ends]
             parts.append(self.row("upos", "upos", None if word is None else word["upos"]))
             total = np.zeros(self.config["tag_dim"], np.float32)
@@ -558,11 +572,12 @@ def draw_pipeline(words: list[dict], token: tuple[int, int, int, int], lang: str
     body.append(text(20, 200, steps[2], 15, DARK, True, "start"))
     for w, x in zip(words, xs, strict=True):
         body.append(text(x, 228, w["form"], 18))
-        body.append(text(x, 246, pos(w, lang), 12, DARK))
-        body.append(text(x, 260, features(w, lang), 12, MUTED))
-    body.append(text(20, 300, steps[3], 15, DARK, True, "start"))
+        body.append(text(x, 246, w["lemma"], 12, MUTED))
+        body.append(text(x, 260, pos(w, lang), 12, DARK))
+        body.append(text(x, 274, features(w, lang), 12, MUTED))
+    body.append(text(20, 314, steps[3], 15, DARK, True, "start"))
     arc, top = arcs(words, lang, xs)
-    shift = 320 - top
+    shift = 334 - top
     body.append(f'<g transform="translate(0,{shift:.0f})">')
     body += arc + [text(x, 18, w["form"], 18, INK, True) for w, x in zip(words, xs, strict=True)]
     body.append("</g>")
@@ -612,11 +627,12 @@ def number(value: float, lang: str, digits: int = 2) -> str:
 def draw_model(model: Numpy, sources: dict, lang: str, labels: int, params: float) -> None:
     c = model.config
     t = TEXTS[lang]["model"]
-    words = len(model.e["vocab.words"])
+    words, lemmas = len(model.e["vocab.words"]), len(model.e["vocab.lemmas"])
     treebanks = [name.removeprefix("UD_Spanish-") for name in sources["treebanks"]]
     fmt = {
         "words": f"{words:,}".replace(",", "," if lang == "en" else " "),
-        "din": c["word_dim"] + 4 * c["suffix_dim"] + 2 * c["tag_dim"],
+        "lemmas": f"{lemmas:,}".replace(",", "," if lang == "en" else " "),
+        "din": c["word_dim"] + c["lemma_dim"] + 4 * c["suffix_dim"] + 2 * c["tag_dim"],
         "layers": c["layers"],
         "hidden": c["hidden"],
         "out": 2 * c["hidden"],
@@ -631,16 +647,17 @@ def draw_model(model: Numpy, sources: dict, lang: str, labels: int, params: floa
     }
     body = []
     dims = (
-        f"{t[1].format(**fmt)} · {c['word_dim']}",
+        f"{t[1][0].format(**fmt)} · {c['word_dim']}",
+        f"{t[1][1].format(**fmt)} · {c['lemma_dim']}",
         f"4 {TIMES} {c['suffix_dim']}",
         str(c["tag_dim"]),
         f"Σ {c['tag_dim']}",
     )
     for k, (name, dim) in enumerate(zip(t[0], dims, strict=True)):
-        x = 40 + k * 205
-        body += box(x, 20, 185, 54, "", "white")
-        body += [text(x + 92.5, 43, name, 15), text(x + 92.5, 63, dim, 13, MUTED)]
-        body += down(x + 92.5, 74, 104)
+        x = 40 + k * 164
+        body += box(x, 20, 144, 54, "", "white")
+        body += [text(x + 72, 43, name, 14), text(x + 72, 63, dim, 13, MUTED)]
+        body += down(x + 72, 74, 104)
     body += box(40, 104, 800, 40, t[2].format(**fmt))
     body += down(440, 144, 172)
     body += box(40, 172, 800, 44, t[3].format(**fmt), DARK, "white", 16)
@@ -727,6 +744,7 @@ def tagged(parser: Parser, value: str) -> tuple[list[dict], list[tuple[int, int,
     words = [
         {
             "form": w.form,
+            "lemma": w.lemma,
             "upos": w.upos,
             "feats": w.feats or "_",
             "head": w.head,
@@ -759,6 +777,7 @@ def check(model: Numpy, parser: Parser, words: list[dict]) -> tuple[np.ndarray, 
         [w["form"] for w in words],
         [w["upos"] for w in words],
         [w["feats"] for w in words],
+        [w["lemma"] for w in words],
         probs=True,
     )
     assert ours["heads"] == [r[0] for r in core] == [w["head"] for w in words]
