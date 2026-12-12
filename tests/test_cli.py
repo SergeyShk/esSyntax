@@ -345,6 +345,25 @@ def test_conllu_errors(tmp_path, parser):
     )
 
 
+def test_conllu_errors_read_once(parser, monkeypatch):
+    # After a wrong sentence the rest is not read again: the text read is at most three times the input
+    reads = []
+    read_conllu = anyseg.read_conllu
+
+    def counted(text):
+        reads.append(text)
+        return read_conllu(text)
+
+    monkeypatch.setattr(anyseg, "read_conllu", counted)
+    wrong = TAGGED.replace("3\tlee", "4\tlee")
+    data = (wrong + TAGGED) * 50
+    code, out, err = call("-i", "conllu", data=data.encode())
+    parsed = call("-i", "conllu", data=TAGGED.encode())[1]
+    assert (code, out) == (1, (wrong + parsed) * 50)
+    assert err.count('expected word 3, got "4"') == 50
+    assert sum(map(len, reads)) <= 3 * len(data)
+
+
 def test_conllu_old_relations(parser):
     # The earlier HEAD and DEPREL are replaced by parsing: their values are not checked
     parsed = call("-i", "conllu", data=TAGGED.encode())[1]
@@ -454,6 +473,11 @@ def test_encoding(tmp_path):
         "essyntax: -: line 7: not UTF-8, the wrong bytes are replaced with U+FFFD\n",
     )
     assert "Ni�o" in out
+    # A BOM inside joined input is an error of its sentence
+    assert call("-i", "conllu", data=(TAGGED + "\ufeff" + TAGGED).encode())[0::2] == (
+        1,
+        "essyntax: -: line 7: expected 10 tab-separated columns, got 1\n",
+    )
 
 
 def test_files(tmp_path):
@@ -663,6 +687,20 @@ def test_write_errors():
     assert stderr.getvalue() == ""
     assert command.run([], io.BytesIO(TEXT.encode()), Closed(OSError(28, "No space")), stderr) == 1
     assert stderr.getvalue() == "essyntax: write error: [Errno 28] No space\n"
+    # Wrong sentences before the output is closed: exit code 1, as without closing
+    stderr = io.StringIO()
+    wrong = TAGGED.replace("3\tlee", "4\tlee")
+    data = (wrong + TAGGED).encode()
+    assert command.run(["-i", "conllu"], io.BytesIO(data), Closed(BrokenPipeError()), stderr) == 1
+    assert stderr.getvalue() == 'essyntax: -: line 5: expected word 3, got "4"\n'
+    # Wrong bytes before the output is closed - too
+    stderr = io.StringIO()
+    data = "Niño duerme.\n\n".encode() + b"\xff\n\n" + TEXT.encode() * 3000
+    assert command.run([], io.BytesIO(data), Closed(BrokenPipeError()), stderr) == 1
+    assert (
+        stderr.getvalue()
+        == "essyntax: -: line 3: not UTF-8, the wrong bytes are replaced with U+FFFD\n"
+    )
 
 
 def test_closed_pipe(tmp_path):

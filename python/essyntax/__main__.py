@@ -501,6 +501,8 @@ class Command:
         self.segmenter = anyseg.Segmenter("es")
         self._analyzer: esmorph.Analyzer | None = None
         self._sentences = 0
+        # Wrong sentences of all the files: exit code 1 also when the output is closed before the end
+        self.errors = 0
 
     @property
     def analyzer(self) -> esmorph.Analyzer:
@@ -618,27 +620,34 @@ class Command:
         self._run(run, failed)
 
     def _run(self, blocks: list[Block], failed: Callable[[InputError], None]) -> None:
-        while blocks:
-            try:
-                documents = anyseg.read_conllu(_join(blocks))
-            except ValueError as error:
-                # The sentences before the wrong one are read, those after it are read again
-                index, failure = _locate(blocks, error)
-                self._run(blocks[:index], failed)
-                self._skip(blocks[index], failure, failed)
-                blocks = blocks[index + 1 :]
-                continue
-            for document in documents:
-                if not blocks[0].tagged:
-                    document = self.analyzer.annotate(document)
-                probs = self.parser.annotate(document, probs=self.probs)
-                self._write(document.to_conllu(), probs)
+        if not blocks:
             return
+        try:
+            documents = anyseg.read_conllu(_join(blocks))
+        except ValueError:
+            # One by one: reading the rest again after every wrong sentence is quadratic
+            good: list[Block] = []
+            for block in blocks:
+                try:
+                    anyseg.read_conllu(_join([block]))
+                except ValueError as error:
+                    self._run(good, failed)
+                    good = []
+                    self._skip(block, _locate([block], error)[1], failed)
+                else:
+                    good.append(block)
+            self._run(good, failed)
+            return
+        for document in documents:
+            if not blocks[0].tagged:
+                document = self.analyzer.annotate(document)
+            probs = self.parser.annotate(document, probs=self.probs)
+            self._write(document.to_conllu(), probs)
 
     def _skip(self, block: Block, error: InputError, failed: Callable[[InputError], None]) -> None:
-        """A sentence that cannot be read: to the output as it is, the error to failed"""
-        self.output.write("\n".join(block.lines) + "\n\n")
+        """A sentence that cannot be read: the error to failed, the sentence to the output as it is"""
         failed(error)
+        self.output.write("\n".join(block.lines) + "\n\n")
 
 
 def _with_probs(conllu: str, probs: list[tuple[float, float]] | None) -> str:
@@ -661,7 +670,8 @@ def _with_probs(conllu: str, probs: list[tuple[float, float]] | None) -> str:
 def _join(blocks: list[Block]) -> str:
     """The text of CoNLL-U of the sentences: each and a blank line after it, without HEAD and
     DEPREL"""
-    return "".join("\n".join(map(_unparsed, block.lines)) + "\n\n" for block in blocks)
+    # anySeg removes one BOM: a BOM inside a sentence is an error in a batch and alone alike
+    return "\ufeff" + "".join("\n".join(map(_unparsed, block.lines)) + "\n\n" for block in blocks)
 
 
 def _unparsed(line: str) -> str:
@@ -764,6 +774,7 @@ def run(args: Sequence[str], stdin: _Raw | None, stdout: BinaryIO | None, stderr
             code = max(code, _process(command, file, stdin, options.conllu, report))
         output.flush()
     except WriteError as error:
+        code = max(code, int(command.errors > 0))
         code = max(code, _write_error(error, stdout if options.output is None else None, report))
     finally:
         if options.output is not None:
@@ -776,11 +787,10 @@ def _process(
     command: Command, file: str, stdin: _Raw | None, conllu: bool, report: Callable[[str], None]
 ) -> int:
     """Parsing of one file; the exit code: 0 or 1"""
-    errors = 0
+    before = command.errors
 
     def failed(error: InputError) -> None:
-        nonlocal errors
-        errors += 1
+        command.errors += 1
         report(f"{file}: line {error.line}: {error.message}")
 
     try:
@@ -794,6 +804,12 @@ def _process(
                 command.conllu(source, failed)
             else:
                 command.text(source)
+    except WriteError:
+        if source.invalid is not None:
+            failed(
+                InputError(source.invalid, "not UTF-8, the wrong bytes are replaced with U+FFFD")
+            )
+        raise
     except EncodingError as error:
         report(f"{file}: the file is not in UTF-8 (line {error.line})")
         return 1
@@ -805,7 +821,7 @@ def _process(
             f"{file}: line {source.invalid}: not UTF-8, the wrong bytes are replaced with U+FFFD"
         )
         return 1
-    return 1 if errors else 0
+    return 1 if command.errors > before else 0
 
 
 class _Empty:
