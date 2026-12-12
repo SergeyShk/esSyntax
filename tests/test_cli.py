@@ -473,10 +473,15 @@ def test_encoding(tmp_path):
         "essyntax: -: line 7: not UTF-8, the wrong bytes are replaced with U+FFFD\n",
     )
     assert "Ni�o" in out
-    # A BOM inside joined input is an error of its sentence
+    # A BOM inside joined input is an error of its sentence, also after a wrong one
     assert call("-i", "conllu", data=(TAGGED + "\ufeff" + TAGGED).encode())[0::2] == (
         1,
         "essyntax: -: line 7: expected 10 tab-separated columns, got 1\n",
+    )
+    wrong = TAGGED.replace("3\tlee", "4\tlee")
+    assert call("-i", "conllu", data=(wrong + "\ufeff" + TAGGED).encode())[2] == (
+        'essyntax: -: line 5: expected word 3, got "4"\n'
+        "essyntax: -: line 7: expected 10 tab-separated columns, got 1\n"
     )
 
 

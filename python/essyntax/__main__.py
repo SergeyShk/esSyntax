@@ -501,7 +501,7 @@ class Command:
         self.segmenter = anyseg.Segmenter("es")
         self._analyzer: esmorph.Analyzer | None = None
         self._sentences = 0
-        # Wrong sentences of all the files: exit code 1 also when the output is closed before the end
+        # Input errors of all the files: exit code 1 also when the output is closed before the end
         self.errors = 0
 
     @property
