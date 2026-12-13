@@ -87,13 +87,13 @@ LAS desde el texto en bruto en las partes de prueba de los treebanks de UD 2.19 
 
 | Sistema | AnCora | GSD | PUD | COSER | Palabras/s |
 | :------ | -----: | --: | --: | ----: | ---------: |
-| esSyntax | 88.98 | 80.77 | 82.12 | 65.43 | 31 942 |
-| spaCy es_core_news_sm | 79.77 | 70.48 | 72.82 | 59.24 | 33 685 |
-| spaCy es_dep_news_trf | 85.01 | 74.45 | 75.85 | 62.73 | 1332 |
-| Stanza | 89.19 | 84.89 | 83.99 | 65.43 | 1143 |
-| Stanza ancora | **90.90** | 80.20 | 81.41 | **66.76** | 1146 |
-| Stanza accurate | 90.67 | **87.14** | **85.17** | 66.47 | 424 |
-| UDPipe 1 | 78.73 | 68.48 | 72.19 | 58.24 | 6155 |
+| esSyntax | 89.46 | 81.57 | 82.35 | 65.70 | 30 853 |
+| spaCy es_core_news_sm | 79.77 | 70.48 | 72.82 | 59.24 | 34 754 |
+| spaCy es_dep_news_trf | 85.01 | 74.45 | 75.85 | 62.73 | 1335 |
+| Stanza | 89.31 | 84.85 | 83.98 | 65.67 | 1114 |
+| Stanza ancora | **90.90** | 80.20 | 81.41 | **66.76** | 1173 |
+| Stanza accurate | 90.75 | **86.94** | **85.16** | 66.56 | 441 |
+| UDPipe 1 | 78.73 | 68.48 | 72.19 | 58.24 | 6035 |
 
 El modelo de esSyntax está entrenado con AnCora y GSD y analiza con las convenciones de AnCora; Stanza y Stanza accurate, con AnCora y GSD, cuyas convenciones comparte PUD, y los demás modelos, con AnCora. Velocidad: un hilo, las palabras de referencia de la parte de prueba de AnCora, junto con el etiquetado (en esSyntax, el de esMorph); los demás sistemas, las métricas y las condiciones de la medición están en la página de [comparación](https://sergeyshk.github.io/esSyntax/es/performance/).
 

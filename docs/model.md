@@ -34,7 +34,7 @@ LAS on the test parts of the UD 2.19 treebanks (the CoNLL 2018 evaluation script
 | Input | AnCora | GSD | PUD | COSER |
 | :---- | -----: | --: | --: | ----: |
 | Text through anySeg and esMorph | 89.46 | 81.57 | 82.35 | 65.70 |
-| Gold words with esMorph tags | 89.65 | 82.29 | 82.64 | 67.24 |
+| Gold words with esMorph tags | 89.65 | 82.29 | 82.64 | 67.25 |
 
 The first line is what `parse_text` and the command give for raw text; the second leaves out the errors of the segmenter. AnCora and GSD are the treebanks of the training; PUD (translated sentences of news and Wikipedia) was annotated by Google by the same guidelines as GSD, and COSER (transcribed rural speech) is new to the model.
 
@@ -42,7 +42,7 @@ The first line is what `parse_text` and the command give for raw text; the secon
 
 The relations follow the [Universal Dependencies](https://universaldependencies.org/u/dep/) guidelines and, where they are silent, the conventions of AnCora, the largest Spanish treebank. A dative clitic and an indirect object with `a` are `obl:arg`, not `iobj`, as in both treebanks (`Le di el libro.`, `Di el libro a María.`), and a clitic that doubles an indirect object is `expl` (`Le di el libro a María.`); `se` of a passive is `expl:pass` (`Se venden pisos.`), while GSD marks almost every `se` as `expl:pv`.
 
-The model has four known weaknesses. A clitic that doubles an indirect object mostly gets `obl:arg`, as a clitic alone does, instead of `expl` (`Le di el libro a María.`). The direct object clitics `me`, `te`, `nos` and `os` get `obj` only in part of the cases, 9 of the 42 of the four test sets: in `Me miró.` and `Te quiero mucho.` the clitic is `obj`, in `Llámame mañana.` - `expl:pv`. `se` of an impersonal sentence gets `expl:impers` in less than half of the cases, 11 of the 34 of AnCora test: in `Se habla de todo.` it does, in `Se vive bien aquí.` it gets `expl:pass`. The model finds vocatives in short sentences (`Juan, ven aquí.`, `Hola, Juan.`), but it also gives `vocative` to other words before a comma (`Hola, ¿cómo estás?`), and of its 17 vocatives on the four test sets one is right.
+The model has four known weaknesses. A clitic that doubles an indirect object mostly gets `obl:arg`, as a clitic alone does, instead of `expl` (`Le di el libro a María.`). The direct object clitics `me`, `te`, `nos` and `os` get `obj` only in part of the cases, 9 of the 42 of the four test sets: in `Me miró.` and `Te quiero mucho.` the clitic is `obj`, in `Llámame mañana.` - `expl:pv`. `se` of an impersonal sentence gets `expl:impers` in less than half of the cases, 11 of the 34 of AnCora test: in `Se habla de todo.` it does, in `Se vive bien aquí.` it gets `expl:pass`. The model finds vocatives in short sentences (`Juan, ven aquí.`, `Hola, Juan.`), but it also gives `vocative` to other words before a comma (`Hola, ¿cómo estás?`), and of its 16 vocatives on the four test sets one is right.
 
 ## Custom model { #custom }
 
