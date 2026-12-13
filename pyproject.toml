@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "essyntax"
-version = "0.3.0.dev5"
+version = "0.3.0"
 description = "Fast Spanish dependency parser written in Rust with a Python API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,7 +38,7 @@ classifiers = [
     "Typing :: Typed",
     "Natural Language :: Spanish",
 ]
-dependencies = ["anyseg>=0.6.0.dev7,<0.7", "esmorph>=0.8.0.dev6,<0.9"]
+dependencies = ["anyseg>=0.6,<0.7", "esmorph>=0.8,<0.9"]
 
 [project.scripts]
 essyntax = "essyntax.__main__:main"
@@ -64,16 +64,6 @@ cache-keys = [
     { file = "crates/**/*" },
     { file = "data/es-syntax.bin" },
 ]
-
-# anySeg 0.6 and esMorph 0.8 until their releases - dev versions from TestPyPI
-[[tool.uv.index]]
-name = "testpypi"
-url = "https://test.pypi.org/simple/"
-explicit = true
-
-[tool.uv.sources]
-anyseg = { index = "testpypi" }
-esmorph = { index = "testpypi" }
 
 [tool.uv.dependency-groups]
 # New pymdown-extensions require Python 3.11.5: otherwise the lock keeps two versions and dependabot does not update them

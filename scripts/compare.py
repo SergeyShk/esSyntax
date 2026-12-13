@@ -53,9 +53,8 @@ Description:
 Example:
     rm -rf target/compare/wheels
     uvx maturin@1.15.0 build --release --locked -o target/compare/wheels
-    uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0.dev6 \\
-        --with anyseg==0.6.0.dev7 --index https://test.pypi.org/simple/ \\
-        --index-strategy unsafe-best-match scripts/compare.py target/compare
+    uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0 \\
+        --with anyseg==0.6.0 scripts/compare.py target/compare
 """
 
 import argparse

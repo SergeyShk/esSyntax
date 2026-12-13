@@ -93,7 +93,7 @@ El script `scripts/compare.py` descarga las partes de prueba de los treebanks, e
 ``` bash
 rm -rf target/compare/wheels
 uvx maturin@1.15.0 build --release --locked -o target/compare/wheels
-uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.7.0 --with anyseg==0.5.0 \
+uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0 --with anyseg==0.6.0 \
     scripts/compare.py target/compare
 ```
 

@@ -21,7 +21,7 @@ Universal Dependencies treebanks, release 2.19 (https://universaldependencies.or
     S. Petrov, H. Zhang, O. Täckström, C. Bedini, N. Bertomeu Castelló, J. Lee (2013). Universal
     Dependency Annotation for Multilingual Parsing. Proceedings of ACL 2013.
 
-The part-of-speech tags and features the model is trained on are given by esMorph
+The lemmas, part-of-speech tags and features the model is trained on are given by esMorph
 (https://github.com/SergeyShk/esMorph).
 
 The esSyntax model is an adaptation of that data and is distributed under the Creative Commons

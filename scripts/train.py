@@ -1,20 +1,11 @@
 # /// script
 # requires-python = ">=3.12,<3.14"
 # dependencies = [
-#     "anyseg==0.6.0.dev7",
-#     "esmorph==0.8.0.dev6",
+#     "anyseg==0.6.0",
+#     "esmorph==0.8.0",
 #     "numpy==2.5.5",
 #     "torch==2.15.0",
 # ]
-#
-# [[tool.uv.index]]
-# name = "testpypi"
-# url = "https://test.pypi.org/simple/"
-# explicit = true
-#
-# [tool.uv.sources]
-# anyseg = { index = "testpypi" }
-# esmorph = { index = "testpypi" }
 # ///
 """
 Training of the esSyntax model: the head and the relation of every word by the words with esMorph tags
