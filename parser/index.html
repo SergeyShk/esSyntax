@@ -913,7 +913,7 @@
 <h1 id="parser">Parser<a class="headerlink" href="#parser" title="Permanent link">&para;</a></h1>
 <div class="signature highlight"><pre><span></span><code><span class="n">Parser</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
-<p>A dependency parser of Spanish: for every word of a sentence it finds the head - the word it depends on - and the <a href="https://universaldependencies.org/u/dep/">Universal Dependencies</a> relation. The head is the number of a word in the sentence starting from 1; the root of the sentence has 0. Without <code>path</code> the package <a href="../model/">model</a> is used: it is built into the module and loaded once per process, in about 5 ms, so a new parser is created at once. Parsers of one model file share the model too, also when they reach the file by another path or a link: while the file does not change, it is loaded once, and the last loaded model stays in memory without parsers too.</p>
+<p>A dependency parser of Spanish: for every word of a sentence it finds the head - the word it depends on - and the <a href="https://universaldependencies.org/u/dep/">Universal Dependencies</a> relation. The head is the number of a word in the sentence starting from 1; the root of the sentence has 0. Without <code>path</code> the package <a href="../model/">model</a> is used: it is built into the module and loaded once per process, so a new parser is created at once. Parsers of one model file share the model too, also when they reach the file by another path or a link: while the file does not change, it is loaded once, and the last loaded model stays in memory without parsers too.</p>
 <p>Exceptions:</p>
 <ul>
 <li><code>FileNotFoundError</code> - there is no model file;</li>
@@ -989,9 +989,9 @@
 <div class="metric-card">
 <h3 id="parse_text">Parsing a text<a class="headerlink" href="#parse_text" title="Permanent link">&para;</a></h3>
 <p class="metric-meta"><code>parse_text</code> · <code>anyseg.Document</code></p>
-<div class="signature highlight"><pre><span></span><code><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">segmenter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">analyzer</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<div class="signature highlight"><pre><span></span><code><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">segmenter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">analyzer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>Splits the text into sentences, tokens and their words with the <a href="https://sergeyshk.github.io/anySeg/">anySeg</a> segmenter (<code>del</code> is <code>de</code> + <code>el</code>), gives the words their lemma, part of speech and features in context with the <a href="https://sergeyshk.github.io/esMorph/">esMorph</a> morphological analyzer, which also splits into words a token that the segmenter leaves whole (<code>pónganselo</code> is <code>pongan</code> + <code>se</code> + <code>lo</code>), and finds the head and the relation of every word. Returns an anySeg document (<code>anyseg.Document</code>) with the columns <code>lemma</code>, <code>upos</code>, <code>feats</code>, <code>head</code> and <code>deprel</code>: its words, sentences and CoNLL-U output are described in the <a href="https://sergeyshk.github.io/anySeg/document/">anySeg documentation</a>. The document keeps the multiword tokens; their words are parsed as the other words. The default segmenter and analyzer are created once per process, on the first call without your own, and shared by all parsers; your own - a segmenter with your abbreviations or an analyzer with your words, for example - are passed as parameters. The parser does not change the sentence boundaries of anySeg.</p>
+<p>Splits the text into sentences, tokens and their words with the <a href="https://sergeyshk.github.io/anySeg/">anySeg</a> segmenter (<code>del</code> is <code>de</code> + <code>el</code>), gives the words their lemma, part of speech and features in context with the <a href="https://sergeyshk.github.io/esMorph/">esMorph</a> morphological analyzer, which also splits into words a token that the segmenter leaves whole (<code>pónganselo</code> is <code>pongan</code> + <code>se</code> + <code>lo</code>), and finds the head and the relation of every word. Returns an anySeg document (<code>anyseg.Document</code>) with the columns <code>lemma</code>, <code>upos</code>, <code>feats</code>, <code>head</code> and <code>deprel</code>: its words, sentences and CoNLL-U output are described in the <a href="https://sergeyshk.github.io/anySeg/document/">anySeg documentation</a>. The document keeps the multiword tokens; their words are parsed as the other words. The default segmenter and analyzer are created once per process, on the first call without your own, and shared by all parsers; your own - a segmenter with your abbreviations or an analyzer with your words, for example - are passed as parameters. The parser does not change the sentence boundaries of anySeg. With <code>probs=True</code> it returns a pair: the document and the <a href="#probs">probabilities</a> of its words, as <code>annotate</code> gives them.</p>
 <table>
 <thead>
 <tr>
@@ -1019,6 +1019,12 @@
 <td style="text-align: left;"><code>esmorph.Analyzer</code></td>
 <td style="text-align: left;"><code>None</code></td>
 <td style="text-align: left;">A morphological analyzer or an object with the <code>annotate</code> method, which returns the annotated document or <code>None</code> if it filled the given one; by default <code>Analyzer()</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>probs</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Return the probabilities of the words too</td>
 </tr>
 </tbody>
 </table>
@@ -1061,7 +1067,7 @@
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>2
-[('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'appos'), ('.', 1, 'punct')]
+[('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'flat'), ('.', 1, 'punct')]
 </code></pre></div>
 </div>
 </div>
@@ -1090,9 +1096,9 @@
 <div class="metric-card">
 <h3 id="annotate">Parsing a document<a class="headerlink" href="#annotate" title="Permanent link">&para;</a></h3>
 <p class="metric-meta"><code>annotate</code> · <code>None</code></p>
-<div class="signature highlight"><pre><span></span><code><span class="n">annotate</span><span class="p">(</span><span class="n">document</span><span class="p">)</span>
+<div class="signature highlight"><pre><span></span><code><span class="n">annotate</span><span class="p">(</span><span class="n">document</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>Fills the <code>head</code> and <code>deprel</code> columns of an anySeg document; the previous values are replaced. The parts of speech and features come from the <code>upos</code> and <code>feats</code> columns, so the document gets its morphology first, usually with <code>esmorph.Analyzer().annotate(document)</code>: it returns a new document when it splits a token into words, and that document is the one to parse. The words of multiword tokens are parsed as the other words. The document is an <code>anyseg.Document</code> or an object with the same interface: <code>column(name)</code>, <code>sentences</code> (a sentence has <code>words</code>, a word has <code>index</code>) and <code>set_columns</code>. The enhanced graph (the <code>deps</code> column) and the empty nodes of a CoNLL-U document are not changed. Parsing runs without the GIL.</p>
+<p>Fills the <code>head</code> and <code>deprel</code> columns of an anySeg document; the previous values are replaced. The lemmas, parts of speech and features come from the <code>lemma</code>, <code>upos</code> and <code>feats</code> columns, so the document gets its morphology first, usually with <code>esmorph.Analyzer().annotate(document)</code>: it returns a new document when it splits a token into words, and that document is the one to parse. A word without a lemma is parsed as in <a href="#parse"><code>parse</code></a>. The words of multiword tokens are parsed as the other words. The document is an <code>anyseg.Document</code> or an object with the same interface: <code>column(name)</code>, <code>sentences</code> (a sentence has <code>words</code>, a word has <code>index</code>) and <code>set_columns</code>. The enhanced graph (the <code>deps</code> column) and the empty nodes of a CoNLL-U document are not changed. With <code>probs=True</code> it returns the <a href="#probs">probabilities</a> of the head and the relation of every word of the document in order - a list of pairs <code>(head_prob, deprel_prob)</code>, and <code>None</code> otherwise. Parsing runs without the GIL.</p>
 <table>
 <thead>
 <tr>
@@ -1107,14 +1113,20 @@
 <td style="text-align: left;"><code>document</code></td>
 <td style="text-align: left;"><code>anyseg.Document</code></td>
 <td style="text-align: left;">-</td>
-<td style="text-align: left;">The document with parts of speech and features</td>
+<td style="text-align: left;">The document with lemmas, parts of speech and features</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>probs</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Return the probabilities of the head and the relation of the words</td>
 </tr>
 </tbody>
 </table>
 <p>Exceptions:</p>
 <ul>
 <li><code>ValueError</code> - a word has no part of speech, a part of speech is not one of the 17 UD parts of speech, or the sentences of the document do not follow each other over all its words;</li>
-<li><code>TypeError</code> - this is not a document (<code>parse_text</code> parses a text), a column of the document is not of strings, or a word number is not an integer.</li>
+<li><code>TypeError</code> - this is not a document (<code>parse_text</code> parses a text), a column of the document is not of strings (a lemma is a string or <code>None</code>), a word number is not an integer, or <code>probs</code> is not a bool.</li>
 </ul>
 <div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Code</label><label for="__tabbed_5_2">Result</label></div>
 <div class="tabbed-content">
@@ -1138,9 +1150,9 @@
 <div class="metric-card">
 <h3 id="parse">Parsing a sentence<a class="headerlink" href="#parse" title="Permanent link">&para;</a></h3>
 <p class="metric-meta"><code>parse</code> · <code>list[tuple[int, str]]</code></p>
-<div class="signature highlight"><pre><span></span><code><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">upos</span><span class="p">,</span> <span class="n">feats</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="signature highlight"><pre><span></span><code><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">upos</span><span class="p">,</span> <span class="n">feats</span><span class="p">,</span> <span class="n">lemmas</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>The head and the relation of every word of the sentence in the same order; an empty sentence gives an empty list. The words come with their part of speech and features in the UD annotation, as esMorph gives them. The part of speech is one of the 17 UD parts of speech in capitals (<code>NOUN</code>, <code>VERB</code>, <code>X</code>): with other tags, lowercase or the EAGLES tags of AnCora for example, the model would parse almost at random, so they are an error. The features are a CoNLL-U field (<code>Gender=Fem|Number=Sing</code>) or a dictionary, like <code>feats</code> of an esMorph analysis; <code>_</code>, an empty string, an empty dictionary or <code>None</code> mean no features. Features unknown to the model are skipped. The model is trained on the tags of esMorph with a part of the features dropped, so it does without some of them: without any features LAS on AnCora dev is about 0.9 points lower. Parsing runs without the GIL.</p>
+<p>The head and the relation of every word of the sentence in the same order; an empty sentence gives an empty list. The words come with their part of speech, features and lemma in the UD annotation, as esMorph gives them. The part of speech is one of the 17 UD parts of speech in capitals (<code>NOUN</code>, <code>VERB</code>, <code>X</code>): with other tags, lowercase or the EAGLES tags of AnCora for example, the model would parse almost at random, so they are an error. The features are a CoNLL-U field (<code>Gender=Fem|Number=Sing</code>) or a dictionary, like <code>feats</code> of an esMorph analysis; <code>_</code>, an empty string, an empty dictionary or <code>None</code> mean no features. Features unknown to the model are skipped. The model is trained on the tags of esMorph with a part of the features dropped, so it does without some of them: without any features LAS on AnCora dev is about 0.9 points lower. The lemma is like <code>lemma</code> of an esMorph analysis and is read like the form: case does not matter, accents do. A word without a lemma (<code>lemmas=None</code> or <code>None</code> for the word) is parsed like a word with a lemma unknown to the model; without lemmas LAS on AnCora dev is about 0.4 points lower. Parsing runs without the GIL.</p>
 <table>
 <thead>
 <tr>
@@ -1170,6 +1182,12 @@
 <td style="text-align: left;">The UD features of every word</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>lemmas</code></td>
+<td style="text-align: left;"><code>Iterable[str \| None]</code> / <code>None</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">The lemmas of the words; no lemmas by default</td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>probs</code></td>
 <td style="text-align: left;"><code>bool</code></td>
 <td style="text-align: left;"><code>False</code></td>
@@ -1179,7 +1197,7 @@
 </table>
 <p>Exceptions:</p>
 <ul>
-<li><code>ValueError</code> - the lengths of <code>words</code>, <code>upos</code> and <code>feats</code> differ, or a part of speech is not one of the 17 UD parts of speech;</li>
+<li><code>ValueError</code> - the lengths of <code>words</code>, <code>upos</code>, <code>feats</code> and <code>lemmas</code> differ, or a part of speech is not one of the 17 UD parts of speech;</li>
 <li><code>TypeError</code> - the input is not a collection of strings (a string instead of a list is an error too) or <code>probs</code> is not a bool.</li>
 </ul>
 <div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">Code</label><label for="__tabbed_6_2">Result</label></div>
@@ -1194,6 +1212,7 @@
         <span class="s2">"Definite=Ind|Gender=Fem|Number=Sing|PronType=Art"</span><span class="p">,</span>
         <span class="s2">"Gender=Fem|Number=Sing"</span><span class="p">,</span>
     <span class="p">],</span>
+    <span class="p">[</span><span class="s2">"él"</span><span class="p">,</span> <span class="s2">"cantar"</span><span class="p">,</span> <span class="s2">"uno"</span><span class="p">,</span> <span class="s2">"canción"</span><span class="p">],</span>
 <span class="p">)</span>
 </code></pre></div>
 </div>
@@ -1203,7 +1222,7 @@
 </div>
 </div>
 </div>
-<p>If the text is already split into words, esMorph gives them the morphology in context: the first analysis of every word is the one its context model chose.</p>
+<p>If the text is already split into words, esMorph gives them the lemma and morphology in context: the first analysis of every word is the one its context model chose.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="7:2"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">Code</label><label for="__tabbed_7_2">Result</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -1211,7 +1230,7 @@
 
 <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Los"</span><span class="p">,</span> <span class="s2">"niños"</span><span class="p">,</span> <span class="s2">"juegan"</span><span class="p">,</span> <span class="s2">"en"</span><span class="p">,</span> <span class="s2">"el"</span><span class="p">,</span> <span class="s2">"parque"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">]</span>
 <span class="n">best</span> <span class="o">=</span> <span class="p">[</span><span class="n">analyses</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">analyses</span> <span class="ow">in</span> <span class="n">Analyzer</span><span class="p">()</span><span class="o">.</span><span class="n">analyze_sentence</span><span class="p">(</span><span class="n">words</span><span class="p">)]</span>
-<span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">])</span>
+<span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">lemma</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">])</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -1226,7 +1245,7 @@
 <p class="metric-meta"><code>parse_many</code> · <code>list[list[tuple[int, str]]]</code></p>
 <div class="signature highlight"><pre><span></span><code><span class="n">parse_many</span><span class="p">(</span><span class="n">sentences</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>The same as <code>parse</code> for every sentence, but faster: sentences of close lengths are parsed four at a time. A sentence is a triple (forms, parts of speech, features); <code>probs=True</code> adds the <a href="#probs">probabilities</a>, as in <code>parse</code>. Parsing runs without the GIL in chunks of 256 sentences; Ctrl+C works between them.</p>
+<p>The same as <code>parse</code> for every sentence, but faster: sentences of close lengths are parsed four at a time. A sentence is a triple (forms, parts of speech, features) or a quadruple (forms, parts of speech, features, lemmas); <code>probs=True</code> adds the <a href="#probs">probabilities</a>, as in <code>parse</code>. Parsing runs without the GIL in chunks of 256 sentences; Ctrl+C works between them.</p>
 <table>
 <thead>
 <tr>
@@ -1239,7 +1258,7 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>sentences</code></td>
-<td style="text-align: left;"><code>Iterable[tuple[Iterable[str], Iterable[str], Iterable[str \| Mapping[str, str] \| None]]]</code></td>
+<td style="text-align: left;"><code>Iterable[tuple]</code></td>
 <td style="text-align: left;">-</td>
 <td style="text-align: left;">The sentences, as <code>parse</code> takes them</td>
 </tr>
@@ -1251,14 +1270,19 @@
 </tr>
 </tbody>
 </table>
-<p>Exceptions: <code>ValueError</code> - a sentence is not three collections, their lengths differ, or a part of speech is not one of the 17 UD parts of speech; <code>TypeError</code> - the input is not a collection of strings or <code>probs</code> is not a bool.</p>
+<p>Exceptions: <code>ValueError</code> - a sentence is not three or four collections, their lengths differ, or a part of speech is not one of the 17 UD parts of speech; <code>TypeError</code> - the input is not a collection of strings or <code>probs</code> is not a bool.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div class="tabbed-labels"><label for="__tabbed_8_1">Code</label><label for="__tabbed_8_2">Result</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><span class="n">parser</span><span class="o">.</span><span class="n">parse_many</span><span class="p">(</span>
     <span class="p">[</span>
         <span class="p">([</span><span class="s2">"¡"</span><span class="p">,</span> <span class="s2">"Hola"</span><span class="p">,</span> <span class="s2">"!"</span><span class="p">],</span> <span class="p">[</span><span class="s2">"PUNCT"</span><span class="p">,</span> <span class="s2">"INTJ"</span><span class="p">,</span> <span class="s2">"PUNCT"</span><span class="p">],</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]),</span>
-        <span class="p">([</span><span class="s2">"Llueve"</span><span class="p">,</span> <span class="s2">"mucho"</span><span class="p">],</span> <span class="p">[</span><span class="s2">"VERB"</span><span class="p">,</span> <span class="s2">"ADV"</span><span class="p">],</span> <span class="p">[{</span><span class="s2">"Mood"</span><span class="p">:</span> <span class="s2">"Ind"</span><span class="p">,</span> <span class="s2">"Person"</span><span class="p">:</span> <span class="s2">"3"</span><span class="p">},</span> <span class="s2">"_"</span><span class="p">]),</span>
+        <span class="p">(</span>
+            <span class="p">[</span><span class="s2">"Llueve"</span><span class="p">,</span> <span class="s2">"mucho"</span><span class="p">],</span>
+            <span class="p">[</span><span class="s2">"VERB"</span><span class="p">,</span> <span class="s2">"ADV"</span><span class="p">],</span>
+            <span class="p">[{</span><span class="s2">"Mood"</span><span class="p">:</span> <span class="s2">"Ind"</span><span class="p">,</span> <span class="s2">"Person"</span><span class="p">:</span> <span class="s2">"3"</span><span class="p">},</span> <span class="s2">"_"</span><span class="p">],</span>
+            <span class="p">[</span><span class="s2">"llover"</span><span class="p">,</span> <span class="s2">"mucho"</span><span class="p">],</span>
+        <span class="p">),</span>
     <span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
@@ -1271,13 +1295,15 @@
 </div>
 </div>
 <h2 id="probs">Probabilities<a class="headerlink" href="#probs" title="Permanent link">&para;</a></h2>
-<p>With <code>probs=True</code> every word has, besides its head and relation, two probabilities from the model: <code>head_prob</code> of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the <a href="#tree">window</a> and the head given by building the tree), and <code>deprel_prob</code> of the relation given this head among the relations other than <code>root</code>; the <code>root</code> relation of the root is set by the <a href="#tree">rule</a>, and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.5 % of the words with <code>head_prob</code> from 0.99 (74 % of the words) and for 39 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean <code>head_prob</code> is 2.9 points above the share of right heads, and the mean product 3.0 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.4 points.</p>
+<p>With <code>probs=True</code> (<code>parse</code>, <code>parse_many</code>, <code>annotate</code>, <code>parse_text</code>, and <code>--probs</code> of the command) every word has, besides its head and relation, two probabilities from the model: <code>head_prob</code> of the head among all the words of the sentence and the root (in a sentence longer than 256 words, among the candidates of the <a href="#tree">window</a> and the head given by building the tree), and <code>deprel_prob</code> of the relation given this head among the relations other than <code>root</code>; the <code>root</code> relation of the root is set by the <a href="#tree">rule</a>, and its probability is 1. Their product is the probability that the relation is right as a whole. The probabilities tell reliable relations from doubtful ones: on AnCora dev the head is right for 98.7 % of the words with <code>head_prob</code> from 0.99 (75 % of the words) and for 38 % of the words below 0.5 (2 %). The probabilities are local - per word, not per tree - and somewhat high: on AnCora dev the mean <code>head_prob</code> is 2.8 points above the share of right heads, and the mean product 2.9 points above the share of right relations with their subtypes. On GSD dev, which the model parses with the conventions of AnCora, the gap is wider: 6.1 and 10.6 points.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div class="tabbed-labels"><label for="__tabbed_9_1">Code</label><label for="__tabbed_9_2">Result</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Vi"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"la"</span><span class="p">,</span> <span class="s2">"niña"</span><span class="p">,</span> <span class="s2">"con"</span><span class="p">,</span> <span class="s2">"el"</span><span class="p">,</span> <span class="s2">"telescopio"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">]</span>
 <span class="n">best</span> <span class="o">=</span> <span class="p">[</span><span class="n">analyses</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">analyses</span> <span class="ow">in</span> <span class="n">Analyzer</span><span class="p">()</span><span class="o">.</span><span class="n">analyze_sentence</span><span class="p">(</span><span class="n">words</span><span class="p">)]</span>
-<span class="n">relations</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="n">probs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">relations</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span>
+    <span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">lemma</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="n">probs</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
 <span class="p">[</span>
     <span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">head</span><span class="p">,</span> <span class="n">deprel</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
     <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="n">deprel</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">relations</span><span class="p">)</span>
@@ -1285,14 +1311,14 @@
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>[('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.63), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.91, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
+<div class="highlight"><pre><span></span><code>[('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.89), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
 </code></pre></div>
 </div>
 </div>
 </div>
-<p>The telescope may be the girl's: the head of <code>telescopio</code> is <code>Vi</code> with probability 0.91, and the relation <code>obj</code> of <code>niña</code> has only 0.63.</p>
+<p>The head of <code>telescopio</code> is <code>Vi</code> with probability 0.98 - the telescope may still be the girl's - and the relation <code>obj</code> of <code>niña</code> has 0.89.</p>
 <h2 id="tree">The parse tree<a class="headerlink" href="#tree" title="Permanent link">&para;</a></h2>
-<p>Every word has one head, a sentence has one root, and there are no cycles; non-projective trees (crossing relations) are allowed. The parser picks the tree with the highest sum of head scores (the Chu - Liu - Edmonds algorithm). For degenerate sentences, where the best heads give more than 16 cycles or 8 root candidates, the tree is built faster: the extra roots and the nodes of cycles are attached to the best root. The tree of a sentence longer than 256 words is built the same way - a text without punctuation, for example, which the segmenter does not split into sentences; the head of a word in it is looked for among 64 words on each side and the root: the model is trained on sentences of up to about 150 words and finds heads farther away badly, and the parsing time grows linearly with the length. The relations come with subtypes, as in the UD annotation of AnCora (<code>nsubj:pass</code>, <code>obl:arg</code>, <code>expl:pv</code>); only the root has the <code>root</code> relation; the CoNLL 2018 evaluation compares the relation without the subtype.</p>
+<p>Every word has one head, a sentence has one root, and there are no cycles; non-projective trees (crossing relations) are allowed. The parser picks the tree with the highest sum of head scores (the Chu - Liu - Edmonds algorithm). For degenerate sentences, where the best heads give more than 16 cycles or 8 root candidates, the tree is built faster: the extra roots and the nodes of cycles are attached to the best root. The tree of a sentence longer than 256 words is built the same way - a text without punctuation, for example, which the segmenter does not split into sentences; the head of a word in it is looked for among 64 words on each side and the root: the model is trained on sentences of up to about 150 words and finds heads farther away badly, and the parsing time and memory grow linearly with the length: one sentence of a thousand words takes about 9 MB. The relations come with subtypes, as in the UD annotation of AnCora (<code>nsubj:pass</code>, <code>obl:arg</code>, <code>expl:pv</code>); only the root has the <code>root</code> relation; the CoNLL 2018 evaluation compares the relation without the subtype.</p>
 <h2 id="threads">Threads and processes<a class="headerlink" href="#threads" title="Permanent link">&para;</a></h2>
 <p>The parser does not change while parsing: one parser can be shared between threads, and parsing runs without the GIL, so the threads parse in parallel. On Python 3.14t and 3.15t without the GIL the module does not enable the GIL. The parser moves to another process with pickle: the absolute path to the model, or the mark of the package model, is saved. <code>copy.copy</code> and <code>copy.deepcopy</code> return the same object. Parsers are equal if their model comes from the same file (also by another path or link) that did not change between their creation, or both use the package model; a parser can be held by a weak reference (<code>weakref</code>).</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="10:2"><input checked="checked" id="__tabbed_10_1" name="__tabbed_10" type="radio" /><input id="__tabbed_10_2" name="__tabbed_10" type="radio" /><div class="tabbed-labels"><label for="__tabbed_10_1">Code</label><label for="__tabbed_10_2">Result</label></div>
@@ -1375,7 +1401,7 @@
       
       
     
-    <a href="https://www.linkedin.com/in/kouki91/" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+    <a href="https://www.linkedin.com/in/sshkarin/" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
     </a>
   

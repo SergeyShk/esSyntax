@@ -860,23 +860,23 @@
 
 
 <h1 id="model">Model<a class="headerlink" href="#model" title="Permanent link">&para;</a></h1>
-<p>The package model is built into the extension module: no weights file is needed, and <code>Parser()</code> loads it in about 5 ms. Quality and speed compared with other parsers are on the <a href="../performance/">Comparison</a> page.</p>
+<p>The package model is built into the extension module: no weights file is needed, and <code>Parser()</code> loads it in about 6 ms. Quality and speed compared with other parsers are on the <a href="../performance/">Comparison</a> page.</p>
 <h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Word input</strong> - the form in lowercase (the 20 thousand most frequent forms of the training data, a vector of 64; other forms are unknown), the endings of 1 to 4 letters with a word-start mark (a vector of 16 each), and the UD part of speech and the sum of the vectors of its feature pairs (50 each), as esMorph gives them in context.</li>
+<li><strong>Word input</strong> - the form in lowercase (the 20 thousand most frequent forms of the training data, a vector of 64; other forms are unknown), the lemma in lowercase (the 10 thousand most frequent lemmas, a vector of 64), the endings of 1 to 4 letters with a word-start mark (a vector of 16 each), and the UD part of speech and the sum of the vectors of its feature pairs (50 each); the lemma and the tags are those esMorph gives in context.</li>
 <li><strong>Encoder</strong> - a bidirectional LSTM, two layers of 128 per direction: every word sees the whole sentence.</li>
 <li><strong>Heads</strong> - a biaffine score of every pair "word - head candidate" over projections of 128, and the tree with the highest sum of scores and one root (the Chu - Liu - Edmonds algorithm), so non-projective trees are possible too.</li>
 <li><strong>Relations</strong> - a linear score of the pair "dependent - head" over projections of 64 for 45 UD relations with subtypes.</li>
 <li><strong>Treebank</strong> - in training the input of a word also has the marker of the treebank of its sentence, so the conventions of AnCora and GSD do not mix. The package model parses every text as AnCora: the marker of AnCora is folded into the bias of the first LSTM layer.</li>
-<li><strong>Weights</strong> - 2.4 million parameters, matrices in int8 by rows with a scale per row; the file is 2.9 MB with the vocabularies of forms and endings.</li>
+<li><strong>Weights</strong> - 3.1 million parameters, matrices in int8 by rows with a scale per row; the file is 3.8 MB with the vocabularies of forms, lemmas and endings.</li>
 </ul>
 <p><img alt="The model: the word input, the BiLSTM encoder, the head and relation scores and the tree, with the real sizes" src="../img/model.svg" /></p>
 <h2 id="heads">Choosing the head<a class="headerlink" href="#heads" title="Permanent link">&para;</a></h2>
-<p>For every word the model gives a probability to each head candidate: the softmax of its biaffine scores over the words of the sentence and the root. In <code>Vi a la niña con el telescopio.</code> the head of <code>telescopio</code> is not certain: <code>Vi</code> - the telescope is the instrument of seeing, <code>obl</code> - gets 0.91, and <code>niña</code> - the girl has the telescope - gets 0.09; every other word has its head with a probability of 1.00. The tree takes the most probable heads unless they make a cycle or several roots; then Chu - Liu - Edmonds finds the best tree with one root. The probabilities are returned with <code>probs=True</code> (see <a href="../parser/#parse"><code>parse</code></a>); the numbers in the figure are computed by <code>scripts/figures.py</code> from the package model.</p>
+<p>For every word the model gives a probability to each head candidate: the softmax of its biaffine scores over the words of the sentence and the root. In <code>Vi a la niña con el telescopio.</code> the head of <code>telescopio</code> is not quite certain: <code>Vi</code> - the telescope is the instrument of seeing, <code>obl</code> - gets 0.98, and <code>niña</code> - the girl has the telescope - gets 0.02; every other word has its head with a probability of 1.00. The tree takes the most probable heads unless they make a cycle or several roots; then Chu - Liu - Edmonds finds the best tree with one root. The probabilities are returned with <code>probs=True</code> (see <a href="../parser/#parse"><code>parse</code></a>); the numbers in the figure are computed by <code>scripts/figures.py</code> from the package model.</p>
 <p><img alt="The probabilities of the head candidates of every word of «Vi a la niña con el telescopio.»" src="../img/heads.svg" /></p>
 <h2 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h2>
-<p>The model is trained on the training parts of the treebanks <a href="https://github.com/UniversalDependencies/UD_Spanish-AnCora">UD Spanish AnCora</a> and <a href="https://github.com/UniversalDependencies/UD_Spanish-GSD">UD Spanish GSD</a> of the UD 2.19 release: 453 thousand words of news in AnCora and 383 thousand words of web texts in GSD. The words are those of the treebanks, and their parts of speech and features are given by esMorph 0.7.0 in context - so the model learns on the tags of the same analyzer the user has, not on the gold ones. Two kinds of noise make the parser robust to tagging errors and missing features: 5 % of the ambiguous words get another esMorph analysis with other tags, and 10 % of the feature pairs are dropped; without any features on the input LAS on AnCora dev is about 0.9 points lower. Besides, 15 % of the training sentences are added once more without accents, with the tags esMorph gives them as they are: text written without accents, as it often is in chats, loses about 0.8 LAS points on AnCora dev instead of 2.</p>
-<p>The training point is chosen by LAS on AnCora dev, and GSD dev is a control. Of three training runs the one with the best LAS on AnCora dev is the package model: 89.50 on AnCora dev and 82.03 on GSD dev (<code>parser.sources["dev_las"]</code>).</p>
+<p>The model is trained on the training parts of the treebanks <a href="https://github.com/UniversalDependencies/UD_Spanish-AnCora">UD Spanish AnCora</a> and <a href="https://github.com/UniversalDependencies/UD_Spanish-GSD">UD Spanish GSD</a> of the UD 2.19 release: 453 thousand words of news in AnCora and 383 thousand words of web texts in GSD. The words are those of the treebanks, and their lemmas, parts of speech and features are given by esMorph 0.8 in context - so the model learns on the annotation of the same analyzer the user has, not on the gold one. Noise makes the parser robust to tagging errors and missing input: 5 % of the ambiguous words get another esMorph analysis with its lemma and tags, 10 % of the feature pairs are dropped, and the lemma of a quarter of the words is hidden. Besides, 15 % of the training sentences with accents are added once more without accents, with the tags esMorph gives them as they are: text written without accents, as it often is in chats, loses about 0.7 LAS points on AnCora dev. And 2 % of the training sentences are added with a vocative - a name or an address at the start or at the end (<code>Juan, ...</code>, <code>..., mamá.</code>) - as the treebanks have almost none.</p>
+<p>The training point is chosen by LAS on AnCora dev, and GSD dev is a control: the package model has 89.74 on AnCora dev and 82.12 on GSD dev (<code>parser.sources["dev_las"]</code>).</p>
 <p><code>make model</code> reproduces the training: <code>scripts/export_ud.py</code> downloads the treebanks and checks their SHA-256, and <code>scripts/train.py</code> with pinned package versions (<code>scripts/train.py.lock</code>) trains the model and writes the weights to <code>data/es-syntax.bin</code>. The package model is the run with seed 3 (<code>parser.sources["seed"]</code>), and <code>make model</code> passes <code>--seed 3</code> to repeat it. On MPS and GPU training is non-deterministic: a rerun gives close but not the same weights; the package model was trained on MPS (<code>parser.sources["device"]</code>). Together with the weights it writes <code>data/check.conllu</code> - the parse of the first 200 sentences of AnCora dev by the same model in PyTorch: a test of the crate checks the Rust forward pass against it.</p>
 <h2 id="quality">Quality<a class="headerlink" href="#quality" title="Permanent link">&para;</a></h2>
 <p>LAS on the test parts of the UD 2.19 treebanks (the CoNLL 2018 evaluation script, punctuation included), %:</p>
@@ -893,24 +893,24 @@
 <tbody>
 <tr>
 <td style="text-align: left;">Text through anySeg and esMorph</td>
-<td style="text-align: right;">88.98</td>
-<td style="text-align: right;">80.77</td>
-<td style="text-align: right;">82.12</td>
-<td style="text-align: right;">65.43</td>
+<td style="text-align: right;">89.46</td>
+<td style="text-align: right;">81.57</td>
+<td style="text-align: right;">82.35</td>
+<td style="text-align: right;">65.70</td>
 </tr>
 <tr>
 <td style="text-align: left;">Gold words with esMorph tags</td>
-<td style="text-align: right;">89.17</td>
-<td style="text-align: right;">81.48</td>
-<td style="text-align: right;">82.36</td>
-<td style="text-align: right;">67.11</td>
+<td style="text-align: right;">89.65</td>
+<td style="text-align: right;">82.29</td>
+<td style="text-align: right;">82.64</td>
+<td style="text-align: right;">67.25</td>
 </tr>
 </tbody>
 </table>
 <p>The first line is what <code>parse_text</code> and the command give for raw text; the second leaves out the errors of the segmenter. AnCora and GSD are the treebanks of the training; PUD (translated sentences of news and Wikipedia) was annotated by Google by the same guidelines as GSD, and COSER (transcribed rural speech) is new to the model.</p>
 <h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
 <p>The relations follow the <a href="https://universaldependencies.org/u/dep/">Universal Dependencies</a> guidelines and, where they are silent, the conventions of AnCora, the largest Spanish treebank. A dative clitic and an indirect object with <code>a</code> are <code>obl:arg</code>, not <code>iobj</code>, as in both treebanks (<code>Le di el libro.</code>, <code>Di el libro a María.</code>), and a clitic that doubles an indirect object is <code>expl</code> (<code>Le di el libro a María.</code>); <code>se</code> of a passive is <code>expl:pass</code> (<code>Se venden pisos.</code>), while GSD marks almost every <code>se</code> as <code>expl:pv</code>.</p>
-<p>The model has four known weaknesses. After a verb of motion, a noun with <code>a</code> may get <code>obj</code> instead of <code>obl</code> (<code>Voy al cine.</code>, <code>Mañana vamos al parque con los niños.</code>). A clitic that doubles an indirect object gets <code>obl:arg</code>, as a clitic alone does, instead of <code>expl</code> (<code>Le di el libro a María.</code>). The direct object clitics <code>me</code>, <code>te</code>, <code>nos</code> and <code>os</code> get <code>obj</code> only in part of the cases, 10 of the 42 of the four test sets: in <code>Me miró.</code> and <code>Llámame mañana.</code> the clitic is <code>obj</code>, in <code>Te quiero mucho.</code> - <code>expl:pv</code>. The treebanks have almost no vocatives, and the model does not give the relation <code>vocative</code>: in <code>Juan, ven aquí.</code> the name is the subject.</p>
+<p>The model has four known weaknesses. A clitic that doubles an indirect object mostly gets <code>obl:arg</code>, as a clitic alone does, instead of <code>expl</code> (<code>Le di el libro a María.</code>). The direct object clitics <code>me</code>, <code>te</code>, <code>nos</code> and <code>os</code> get <code>obj</code> only in part of the cases, 9 of the 42 of the four test sets: in <code>Me miró.</code> and <code>Te quiero mucho.</code> the clitic is <code>obj</code>, in <code>Llámame mañana.</code> - <code>expl:pv</code>. <code>se</code> of an impersonal sentence gets <code>expl:impers</code> in less than half of the cases, 11 of the 34 of AnCora test: in <code>Se habla de todo.</code> it does, in <code>Se vive bien aquí.</code> it gets <code>expl:pass</code>. The model finds vocatives in short sentences (<code>Juan, ven aquí.</code>, <code>Hola, Juan.</code>), but it also gives <code>vocative</code> to other words before a comma (<code>Hola, ¿cómo estás?</code>), and of its 16 vocatives on the four test sets one is right.</p>
 <h2 id="custom">Custom model<a class="headerlink" href="#custom" title="Permanent link">&para;</a></h2>
 <p><code>Parser(path)</code> loads a model from a file of the esSyntax format - for example, one trained by <code>scripts/train.py</code> on other data. The file is checked on loading: the signature, the format version, the checksum and the sizes of all weights. How the model was trained is in <code>parser.sources</code>, its relations in <code>parser.relations</code>.</p>
 <h2 id="license">License<a class="headerlink" href="#license" title="Permanent link">&para;</a></h2>
@@ -978,7 +978,7 @@
       
       
     
-    <a href="https://www.linkedin.com/in/kouki91/" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+    <a href="https://www.linkedin.com/in/sshkarin/" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
     </a>
   

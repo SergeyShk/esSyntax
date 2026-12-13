@@ -913,7 +913,7 @@
 <h1 id="analizador">Analizador<a class="headerlink" href="#analizador" title="Permanent link">&para;</a></h1>
 <div class="signature highlight"><pre><span></span><code><span class="n">Parser</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
-<p>Analizador sintáctico de dependencias del español: para cada palabra de una oración encuentra su núcleo - la palabra de la que depende - y la relación de <a href="https://universaldependencies.org/u/dep/">Universal Dependencies</a>. El núcleo es el número de una palabra en la oración empezando por 1; la raíz de la oración tiene 0. Sin <code>path</code> se usa el <a href="../model/">modelo</a> del paquete: va dentro del módulo y se carga una vez por proceso, en unos 5 ms, así que un analizador nuevo se crea al instante. Los analizadores de un mismo archivo de modelo también lo comparten, aunque lleguen a él por otra ruta o por un enlace: mientras el archivo no cambia, se carga una sola vez, y el último cargado se queda en memoria también sin analizadores.</p>
+<p>Analizador sintáctico de dependencias del español: para cada palabra de una oración encuentra su núcleo - la palabra de la que depende - y la relación de <a href="https://universaldependencies.org/u/dep/">Universal Dependencies</a>. El núcleo es el número de una palabra en la oración empezando por 1; la raíz de la oración tiene 0. Sin <code>path</code> se usa el <a href="../model/">modelo</a> del paquete: va dentro del módulo y se carga una vez por proceso, así que un analizador nuevo se crea al instante. Los analizadores de un mismo archivo de modelo también lo comparten, aunque lleguen a él por otra ruta o por un enlace: mientras el archivo no cambia, se carga una sola vez, y el último cargado se queda en memoria también sin analizadores.</p>
 <p>Excepciones:</p>
 <ul>
 <li><code>FileNotFoundError</code> - el archivo del modelo no existe;</li>
@@ -989,9 +989,9 @@
 <div class="metric-card">
 <h3 id="parse_text">Análisis de un texto<a class="headerlink" href="#parse_text" title="Permanent link">&para;</a></h3>
 <p class="metric-meta"><code>parse_text</code> · <code>anyseg.Document</code></p>
-<div class="signature highlight"><pre><span></span><code><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">segmenter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">analyzer</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<div class="signature highlight"><pre><span></span><code><span class="n">parse_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">segmenter</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">analyzer</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>Divide el texto en oraciones, tokens y sus palabras con el segmentador <a href="https://sergeyshk.github.io/anySeg/">anySeg</a> (<code>del</code> es <code>de</code> + <code>el</code>), da a las palabras su lema, categoría gramatical y rasgos en contexto con el analizador morfológico <a href="https://sergeyshk.github.io/esMorph/es/">esMorph</a>, que además divide en palabras un token que el segmentador deja entero (<code>pónganselo</code> es <code>pongan</code> + <code>se</code> + <code>lo</code>), y encuentra el núcleo y la relación de cada palabra. Devuelve un documento de anySeg (<code>anyseg.Document</code>) con las columnas <code>lemma</code>, <code>upos</code>, <code>feats</code>, <code>head</code> y <code>deprel</code>: sus palabras, oraciones y su salida en CoNLL-U se describen en la <a href="https://sergeyshk.github.io/anySeg/document/">documentación de anySeg</a>. El documento conserva los tokens multipalabra; sus palabras se analizan como las demás. El segmentador y el analizador por defecto se crean una vez por proceso, en la primera llamada sin los propios, y los comparten todos los analizadores; los propios - un segmentador con sus abreviaturas o un analizador con sus palabras, por ejemplo - se pasan como parámetros. El analizador no cambia los límites de las oraciones de anySeg.</p>
+<p>Divide el texto en oraciones, tokens y sus palabras con el segmentador <a href="https://sergeyshk.github.io/anySeg/">anySeg</a> (<code>del</code> es <code>de</code> + <code>el</code>), da a las palabras su lema, categoría gramatical y rasgos en contexto con el analizador morfológico <a href="https://sergeyshk.github.io/esMorph/es/">esMorph</a>, que además divide en palabras un token que el segmentador deja entero (<code>pónganselo</code> es <code>pongan</code> + <code>se</code> + <code>lo</code>), y encuentra el núcleo y la relación de cada palabra. Devuelve un documento de anySeg (<code>anyseg.Document</code>) con las columnas <code>lemma</code>, <code>upos</code>, <code>feats</code>, <code>head</code> y <code>deprel</code>: sus palabras, oraciones y su salida en CoNLL-U se describen en la <a href="https://sergeyshk.github.io/anySeg/document/">documentación de anySeg</a>. El documento conserva los tokens multipalabra; sus palabras se analizan como las demás. El segmentador y el analizador por defecto se crean una vez por proceso, en la primera llamada sin los propios, y los comparten todos los analizadores; los propios - un segmentador con sus abreviaturas o un analizador con sus palabras, por ejemplo - se pasan como parámetros. El analizador no cambia los límites de las oraciones de anySeg. Con <code>probs=True</code> devuelve un par: el documento y las <a href="#probs">probabilidades</a> de sus palabras, como las da <code>annotate</code>.</p>
 <table>
 <thead>
 <tr>
@@ -1019,6 +1019,12 @@
 <td style="text-align: left;"><code>esmorph.Analyzer</code></td>
 <td style="text-align: left;"><code>None</code></td>
 <td style="text-align: left;">Un analizador morfológico o un objeto con el método <code>annotate</code>, que devuelve el documento anotado o <code>None</code> si rellenó el dado; por defecto, <code>Analyzer()</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>probs</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Devolver también las probabilidades de las palabras</td>
 </tr>
 </tbody>
 </table>
@@ -1061,7 +1067,7 @@
 </div>
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code>2
-[('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'appos'), ('.', 1, 'punct')]
+[('Llamó', 0, 'root'), ('el', 3, 'det'), ('subtte.', 1, 'obj'), ('Pérez', 3, 'flat'), ('.', 1, 'punct')]
 </code></pre></div>
 </div>
 </div>
@@ -1090,9 +1096,9 @@
 <div class="metric-card">
 <h3 id="annotate">Análisis de un documento<a class="headerlink" href="#annotate" title="Permanent link">&para;</a></h3>
 <p class="metric-meta"><code>annotate</code> · <code>None</code></p>
-<div class="signature highlight"><pre><span></span><code><span class="n">annotate</span><span class="p">(</span><span class="n">document</span><span class="p">)</span>
+<div class="signature highlight"><pre><span></span><code><span class="n">annotate</span><span class="p">(</span><span class="n">document</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>Rellena las columnas <code>head</code> y <code>deprel</code> de un documento de anySeg; los valores anteriores se sustituyen. Las categorías gramaticales y los rasgos se toman de las columnas <code>upos</code> y <code>feats</code>, así que antes el documento recibe su morfología, normalmente con <code>esmorph.Analyzer().annotate(document)</code>: devuelve un documento nuevo cuando divide un token en palabras, y es ese documento el que se analiza. Las palabras de los tokens multipalabra se analizan como las demás. El documento es un <code>anyseg.Document</code> o un objeto con la misma interfaz: <code>column(name)</code>, <code>sentences</code> (una oración tiene <code>words</code>, una palabra tiene <code>index</code>) y <code>set_columns</code>. El grafo mejorado (la columna <code>deps</code>) y los nodos vacíos de un documento CoNLL-U no cambian. El análisis se hace sin el GIL.</p>
+<p>Rellena las columnas <code>head</code> y <code>deprel</code> de un documento de anySeg; los valores anteriores se sustituyen. Los lemas, las categorías gramaticales y los rasgos se toman de las columnas <code>lemma</code>, <code>upos</code> y <code>feats</code>, así que antes el documento recibe su morfología, normalmente con <code>esmorph.Analyzer().annotate(document)</code>: devuelve un documento nuevo cuando divide un token en palabras, y es ese documento el que se analiza. Una palabra sin lema se analiza como en <a href="#parse"><code>parse</code></a>. Las palabras de los tokens multipalabra se analizan como las demás. El documento es un <code>anyseg.Document</code> o un objeto con la misma interfaz: <code>column(name)</code>, <code>sentences</code> (una oración tiene <code>words</code>, una palabra tiene <code>index</code>) y <code>set_columns</code>. El grafo mejorado (la columna <code>deps</code>) y los nodos vacíos de un documento CoNLL-U no cambian. Con <code>probs=True</code> devuelve las <a href="#probs">probabilidades</a> del núcleo y de la relación de cada palabra del documento en orden - una lista de pares <code>(head_prob, deprel_prob)</code>, y <code>None</code> en otro caso. El análisis se hace sin el GIL.</p>
 <table>
 <thead>
 <tr>
@@ -1107,14 +1113,20 @@
 <td style="text-align: left;"><code>document</code></td>
 <td style="text-align: left;"><code>anyseg.Document</code></td>
 <td style="text-align: left;">-</td>
-<td style="text-align: left;">El documento con categorías gramaticales y rasgos</td>
+<td style="text-align: left;">El documento con lemas, categorías gramaticales y rasgos</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>probs</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Devolver las probabilidades del núcleo y de la relación de las palabras</td>
 </tr>
 </tbody>
 </table>
 <p>Excepciones:</p>
 <ul>
 <li><code>ValueError</code> - una palabra no tiene categoría gramatical, una categoría no es una de las 17 categorías de UD, o las oraciones del documento no se suceden a lo largo de todas sus palabras;</li>
-<li><code>TypeError</code> - no es un documento (<code>parse_text</code> analiza un texto), una columna del documento no es de cadenas, o el número de una palabra no es un entero.</li>
+<li><code>TypeError</code> - no es un documento (<code>parse_text</code> analiza un texto), una columna del documento no es de cadenas (un lema es una cadena o <code>None</code>), el número de una palabra no es un entero, o <code>probs</code> no es un bool.</li>
 </ul>
 <div class="tabbed-set tabbed-alternate" data-tabs="5:2"><input checked="checked" id="__tabbed_5_1" name="__tabbed_5" type="radio" /><input id="__tabbed_5_2" name="__tabbed_5" type="radio" /><div class="tabbed-labels"><label for="__tabbed_5_1">Código</label><label for="__tabbed_5_2">Resultado</label></div>
 <div class="tabbed-content">
@@ -1138,9 +1150,9 @@
 <div class="metric-card">
 <h3 id="parse">Análisis de una oración<a class="headerlink" href="#parse" title="Permanent link">&para;</a></h3>
 <p class="metric-meta"><code>parse</code> · <code>list[tuple[int, str]]</code></p>
-<div class="signature highlight"><pre><span></span><code><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">upos</span><span class="p">,</span> <span class="n">feats</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<div class="signature highlight"><pre><span></span><code><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">upos</span><span class="p">,</span> <span class="n">feats</span><span class="p">,</span> <span class="n">lemmas</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>El núcleo y la relación de cada palabra de la oración en el mismo orden; una oración vacía da una lista vacía. Las palabras llegan con su categoría gramatical y sus rasgos en la anotación de UD, como los da esMorph. La categoría es una de las 17 categorías de UD en mayúsculas (<code>NOUN</code>, <code>VERB</code>, <code>X</code>): con otras etiquetas, en minúsculas o las etiquetas EAGLES de AnCora por ejemplo, el modelo analizaría casi al azar, así que son un error. Los rasgos son un campo de CoNLL-U (<code>Gender=Fem|Number=Sing</code>) o un diccionario, como <code>feats</code> de un análisis de esMorph; <code>_</code>, una cadena vacía, un diccionario vacío o <code>None</code> significan sin rasgos. Los rasgos que el modelo no conoce se omiten. El modelo está entrenado con las etiquetas de esMorph quitando una parte de los rasgos, así que se las arregla sin algunos de ellos: sin ningún rasgo el LAS en AnCora dev baja unos 0.9 puntos. El análisis se hace sin el GIL.</p>
+<p>El núcleo y la relación de cada palabra de la oración en el mismo orden; una oración vacía da una lista vacía. Las palabras llegan con su categoría gramatical, sus rasgos y su lema en la anotación de UD, como los da esMorph. La categoría es una de las 17 categorías de UD en mayúsculas (<code>NOUN</code>, <code>VERB</code>, <code>X</code>): con otras etiquetas, en minúsculas o las etiquetas EAGLES de AnCora por ejemplo, el modelo analizaría casi al azar, así que son un error. Los rasgos son un campo de CoNLL-U (<code>Gender=Fem|Number=Sing</code>) o un diccionario, como <code>feats</code> de un análisis de esMorph; <code>_</code>, una cadena vacía, un diccionario vacío o <code>None</code> significan sin rasgos. Los rasgos que el modelo no conoce se omiten. El modelo está entrenado con las etiquetas de esMorph quitando una parte de los rasgos, así que se las arregla sin algunos de ellos: sin ningún rasgo el LAS en AnCora dev baja unos 0.9 puntos. El lema es como <code>lemma</code> de un análisis de esMorph y se lee como la forma: las mayúsculas no importan, las tildes sí. Una palabra sin lema (<code>lemmas=None</code> o <code>None</code> para la palabra) se analiza como una palabra con un lema que el modelo no conoce; sin lemas el LAS en AnCora dev baja unos 0.4 puntos. El análisis se hace sin el GIL.</p>
 <table>
 <thead>
 <tr>
@@ -1170,6 +1182,12 @@
 <td style="text-align: left;">Los rasgos de UD de cada palabra</td>
 </tr>
 <tr>
+<td style="text-align: left;"><code>lemmas</code></td>
+<td style="text-align: left;"><code>Iterable[str \| None]</code> / <code>None</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Los lemas de las palabras; sin lemas por defecto</td>
+</tr>
+<tr>
 <td style="text-align: left;"><code>probs</code></td>
 <td style="text-align: left;"><code>bool</code></td>
 <td style="text-align: left;"><code>False</code></td>
@@ -1179,7 +1197,7 @@
 </table>
 <p>Excepciones:</p>
 <ul>
-<li><code>ValueError</code> - las longitudes de <code>words</code>, <code>upos</code> y <code>feats</code> difieren, o una categoría no es una de las 17 categorías de UD;</li>
+<li><code>ValueError</code> - las longitudes de <code>words</code>, <code>upos</code>, <code>feats</code> y <code>lemmas</code> difieren, o una categoría no es una de las 17 categorías de UD;</li>
 <li><code>TypeError</code> - la entrada no es una colección de cadenas (una cadena en lugar de una lista también es un error) o <code>probs</code> no es un bool.</li>
 </ul>
 <div class="tabbed-set tabbed-alternate" data-tabs="6:2"><input checked="checked" id="__tabbed_6_1" name="__tabbed_6" type="radio" /><input id="__tabbed_6_2" name="__tabbed_6" type="radio" /><div class="tabbed-labels"><label for="__tabbed_6_1">Código</label><label for="__tabbed_6_2">Resultado</label></div>
@@ -1194,6 +1212,7 @@
         <span class="s2">"Definite=Ind|Gender=Fem|Number=Sing|PronType=Art"</span><span class="p">,</span>
         <span class="s2">"Gender=Fem|Number=Sing"</span><span class="p">,</span>
     <span class="p">],</span>
+    <span class="p">[</span><span class="s2">"él"</span><span class="p">,</span> <span class="s2">"cantar"</span><span class="p">,</span> <span class="s2">"uno"</span><span class="p">,</span> <span class="s2">"canción"</span><span class="p">],</span>
 <span class="p">)</span>
 </code></pre></div>
 </div>
@@ -1203,7 +1222,7 @@
 </div>
 </div>
 </div>
-<p>Si el texto ya está dividido en palabras, esMorph les da la morfología en contexto: el primer análisis de cada palabra es el que eligió su modelo de contexto.</p>
+<p>Si el texto ya está dividido en palabras, esMorph les da el lema y la morfología en contexto: el primer análisis de cada palabra es el que eligió su modelo de contexto.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="7:2"><input checked="checked" id="__tabbed_7_1" name="__tabbed_7" type="radio" /><input id="__tabbed_7_2" name="__tabbed_7" type="radio" /><div class="tabbed-labels"><label for="__tabbed_7_1">Código</label><label for="__tabbed_7_2">Resultado</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
@@ -1211,7 +1230,7 @@
 
 <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Los"</span><span class="p">,</span> <span class="s2">"niños"</span><span class="p">,</span> <span class="s2">"juegan"</span><span class="p">,</span> <span class="s2">"en"</span><span class="p">,</span> <span class="s2">"el"</span><span class="p">,</span> <span class="s2">"parque"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">]</span>
 <span class="n">best</span> <span class="o">=</span> <span class="p">[</span><span class="n">analyses</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">analyses</span> <span class="ow">in</span> <span class="n">Analyzer</span><span class="p">()</span><span class="o">.</span><span class="n">analyze_sentence</span><span class="p">(</span><span class="n">words</span><span class="p">)]</span>
-<span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">])</span>
+<span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">lemma</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">])</span>
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -1226,7 +1245,7 @@
 <p class="metric-meta"><code>parse_many</code> · <code>list[list[tuple[int, str]]]</code></p>
 <div class="signature highlight"><pre><span></span><code><span class="n">parse_many</span><span class="p">(</span><span class="n">sentences</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">probs</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </code></pre></div>
-<p>Lo mismo que <code>parse</code> para cada oración, pero más rápido: las oraciones de longitudes cercanas se analizan de cuatro en cuatro. Una oración es un trío (formas, categorías gramaticales, rasgos); <code>probs=True</code> añade las <a href="#probs">probabilidades</a>, como en <code>parse</code>. El análisis se hace sin el GIL en bloques de 256 oraciones; Ctrl+C funciona entre ellos.</p>
+<p>Lo mismo que <code>parse</code> para cada oración, pero más rápido: las oraciones de longitudes cercanas se analizan de cuatro en cuatro. Una oración es un trío (formas, categorías gramaticales, rasgos) o una cuádrupla (formas, categorías gramaticales, rasgos, lemas); <code>probs=True</code> añade las <a href="#probs">probabilidades</a>, como en <code>parse</code>. El análisis se hace sin el GIL en bloques de 256 oraciones; Ctrl+C funciona entre ellos.</p>
 <table>
 <thead>
 <tr>
@@ -1239,7 +1258,7 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>sentences</code></td>
-<td style="text-align: left;"><code>Iterable[tuple[Iterable[str], Iterable[str], Iterable[str \| Mapping[str, str] \| None]]]</code></td>
+<td style="text-align: left;"><code>Iterable[tuple]</code></td>
 <td style="text-align: left;">-</td>
 <td style="text-align: left;">Las oraciones, como las toma <code>parse</code></td>
 </tr>
@@ -1251,14 +1270,19 @@
 </tr>
 </tbody>
 </table>
-<p>Excepciones: <code>ValueError</code> - una oración no son tres colecciones, sus longitudes difieren, o una categoría no es una de las 17 categorías de UD; <code>TypeError</code> - la entrada no es una colección de cadenas o <code>probs</code> no es un bool.</p>
+<p>Excepciones: <code>ValueError</code> - una oración no son tres o cuatro colecciones, sus longitudes difieren, o una categoría no es una de las 17 categorías de UD; <code>TypeError</code> - la entrada no es una colección de cadenas o <code>probs</code> no es un bool.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="8:2"><input checked="checked" id="__tabbed_8_1" name="__tabbed_8" type="radio" /><input id="__tabbed_8_2" name="__tabbed_8" type="radio" /><div class="tabbed-labels"><label for="__tabbed_8_1">Código</label><label for="__tabbed_8_2">Resultado</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><span class="n">parser</span><span class="o">.</span><span class="n">parse_many</span><span class="p">(</span>
     <span class="p">[</span>
         <span class="p">([</span><span class="s2">"¡"</span><span class="p">,</span> <span class="s2">"Hola"</span><span class="p">,</span> <span class="s2">"!"</span><span class="p">],</span> <span class="p">[</span><span class="s2">"PUNCT"</span><span class="p">,</span> <span class="s2">"INTJ"</span><span class="p">,</span> <span class="s2">"PUNCT"</span><span class="p">],</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]),</span>
-        <span class="p">([</span><span class="s2">"Llueve"</span><span class="p">,</span> <span class="s2">"mucho"</span><span class="p">],</span> <span class="p">[</span><span class="s2">"VERB"</span><span class="p">,</span> <span class="s2">"ADV"</span><span class="p">],</span> <span class="p">[{</span><span class="s2">"Mood"</span><span class="p">:</span> <span class="s2">"Ind"</span><span class="p">,</span> <span class="s2">"Person"</span><span class="p">:</span> <span class="s2">"3"</span><span class="p">},</span> <span class="s2">"_"</span><span class="p">]),</span>
+        <span class="p">(</span>
+            <span class="p">[</span><span class="s2">"Llueve"</span><span class="p">,</span> <span class="s2">"mucho"</span><span class="p">],</span>
+            <span class="p">[</span><span class="s2">"VERB"</span><span class="p">,</span> <span class="s2">"ADV"</span><span class="p">],</span>
+            <span class="p">[{</span><span class="s2">"Mood"</span><span class="p">:</span> <span class="s2">"Ind"</span><span class="p">,</span> <span class="s2">"Person"</span><span class="p">:</span> <span class="s2">"3"</span><span class="p">},</span> <span class="s2">"_"</span><span class="p">],</span>
+            <span class="p">[</span><span class="s2">"llover"</span><span class="p">,</span> <span class="s2">"mucho"</span><span class="p">],</span>
+        <span class="p">),</span>
     <span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
@@ -1271,13 +1295,15 @@
 </div>
 </div>
 <h2 id="probs">Probabilidades<a class="headerlink" href="#probs" title="Permanent link">&para;</a></h2>
-<p>Con <code>probs=True</code> cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: <code>head_prob</code> del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la <a href="#tree">ventana</a> y el núcleo que da la construcción del árbol), y <code>deprel_prob</code> de la relación con ese núcleo entre las relaciones distintas de <code>root</code>; la relación <code>root</code> de la raíz la fija la <a href="#tree">regla</a>, y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.5 % de las palabras con <code>head_prob</code> desde 0.99 (el 74 % de las palabras) y en el 39 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de <code>head_prob</code> está 2.9 puntos por encima de la proporción de núcleos correctos, y la media del producto 3.0 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.4 puntos.</p>
+<p>Con <code>probs=True</code> (<code>parse</code>, <code>parse_many</code>, <code>annotate</code>, <code>parse_text</code>, y <code>--probs</code> del comando) cada palabra tiene, además de su núcleo y su relación, dos probabilidades del modelo: <code>head_prob</code> del núcleo entre todas las palabras de la oración y la raíz (en una oración de más de 256 palabras, entre los candidatos de la <a href="#tree">ventana</a> y el núcleo que da la construcción del árbol), y <code>deprel_prob</code> de la relación con ese núcleo entre las relaciones distintas de <code>root</code>; la relación <code>root</code> de la raíz la fija la <a href="#tree">regla</a>, y su probabilidad es 1. Su producto es la probabilidad de que la relación sea correcta en conjunto. Las probabilidades distinguen las relaciones fiables de las dudosas: en AnCora dev el núcleo es correcto en el 98.7 % de las palabras con <code>head_prob</code> desde 0.99 (el 75 % de las palabras) y en el 38 % de las palabras por debajo de 0.5 (el 2 %). Las probabilidades son locales - por palabra, no por árbol - y algo altas: en AnCora dev la media de <code>head_prob</code> está 2.8 puntos por encima de la proporción de núcleos correctos, y la media del producto 2.9 puntos por encima de la proporción de relaciones correctas con sus subtipos. En GSD dev, que el modelo analiza con las convenciones de AnCora, la diferencia es mayor: 6.1 y 10.6 puntos.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="9:2"><input checked="checked" id="__tabbed_9_1" name="__tabbed_9" type="radio" /><input id="__tabbed_9_2" name="__tabbed_9" type="radio" /><div class="tabbed-labels"><label for="__tabbed_9_1">Código</label><label for="__tabbed_9_2">Resultado</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><pre><span></span><code><span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Vi"</span><span class="p">,</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"la"</span><span class="p">,</span> <span class="s2">"niña"</span><span class="p">,</span> <span class="s2">"con"</span><span class="p">,</span> <span class="s2">"el"</span><span class="p">,</span> <span class="s2">"telescopio"</span><span class="p">,</span> <span class="s2">"."</span><span class="p">]</span>
 <span class="n">best</span> <span class="o">=</span> <span class="p">[</span><span class="n">analyses</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">analyses</span> <span class="ow">in</span> <span class="n">Analyzer</span><span class="p">()</span><span class="o">.</span><span class="n">analyze_sentence</span><span class="p">(</span><span class="n">words</span><span class="p">)]</span>
-<span class="n">relations</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="n">probs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">relations</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span>
+    <span class="n">words</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">pos</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">feats</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="o">.</span><span class="n">lemma</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">best</span><span class="p">],</span> <span class="n">probs</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
 <span class="p">[</span>
     <span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="n">head</span><span class="p">,</span> <span class="n">deprel</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
     <span class="k">for</span> <span class="n">word</span><span class="p">,</span> <span class="p">(</span><span class="n">head</span><span class="p">,</span> <span class="n">deprel</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">relations</span><span class="p">)</span>
@@ -1285,14 +1311,14 @@
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="highlight"><pre><span></span><code>[('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.63), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.91, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
+<div class="highlight"><pre><span></span><code>[('Vi', 0, 'root', 1.0, 1.0), ('a', 4, 'case', 1.0, 1.0), ('la', 4, 'det', 1.0, 1.0), ('niña', 1, 'obj', 1.0, 0.89), ('con', 7, 'case', 1.0, 1.0), ('el', 7, 'det', 1.0, 1.0), ('telescopio', 1, 'obl', 0.98, 0.97), ('.', 1, 'punct', 1.0, 1.0)]
 </code></pre></div>
 </div>
 </div>
 </div>
-<p>El telescopio puede ser de la niña: el núcleo de <code>telescopio</code> es <code>Vi</code> con probabilidad 0.91, y la relación <code>obj</code> de <code>niña</code> tiene solo 0.63.</p>
+<p>El núcleo de <code>telescopio</code> es <code>Vi</code> con probabilidad 0.98 - el telescopio aún puede ser de la niña - y la relación <code>obj</code> de <code>niña</code> tiene 0.89.</p>
 <h2 id="tree">El árbol del análisis<a class="headerlink" href="#tree" title="Permanent link">&para;</a></h2>
-<p>Cada palabra tiene un núcleo, una oración tiene una raíz y no hay ciclos; se admiten árboles no proyectivos (relaciones que se cruzan). El analizador elige el árbol con la mayor suma de puntuaciones de los núcleos (el algoritmo de Chu - Liu - Edmonds). En oraciones degeneradas, donde los mejores núcleos dan más de 16 ciclos u 8 candidatos a raíz, el árbol se construye más rápido: las raíces sobrantes y los nodos de los ciclos se unen a la mejor raíz. El árbol de una oración de más de 256 palabras se construye igual - un texto sin puntuación, por ejemplo, que el segmentador no divide en oraciones; el núcleo de una palabra se busca entre 64 palabras a cada lado y la raíz: el modelo está entrenado con oraciones de hasta unas 150 palabras y encuentra mal los núcleos más lejanos, y el tiempo de análisis crece linealmente con la longitud. Las relaciones llevan subtipos, como en la anotación de UD de AnCora (<code>nsubj:pass</code>, <code>obl:arg</code>, <code>expl:pv</code>); solo la raíz tiene la relación <code>root</code>; la evaluación de CoNLL 2018 compara la relación sin el subtipo.</p>
+<p>Cada palabra tiene un núcleo, una oración tiene una raíz y no hay ciclos; se admiten árboles no proyectivos (relaciones que se cruzan). El analizador elige el árbol con la mayor suma de puntuaciones de los núcleos (el algoritmo de Chu - Liu - Edmonds). En oraciones degeneradas, donde los mejores núcleos dan más de 16 ciclos u 8 candidatos a raíz, el árbol se construye más rápido: las raíces sobrantes y los nodos de los ciclos se unen a la mejor raíz. El árbol de una oración de más de 256 palabras se construye igual - un texto sin puntuación, por ejemplo, que el segmentador no divide en oraciones; el núcleo de una palabra se busca entre 64 palabras a cada lado y la raíz: el modelo está entrenado con oraciones de hasta unas 150 palabras y encuentra mal los núcleos más lejanos, y el tiempo y la memoria del análisis crecen linealmente con la longitud: una oración de mil palabras ocupa unos 9 MB. Las relaciones llevan subtipos, como en la anotación de UD de AnCora (<code>nsubj:pass</code>, <code>obl:arg</code>, <code>expl:pv</code>); solo la raíz tiene la relación <code>root</code>; la evaluación de CoNLL 2018 compara la relación sin el subtipo.</p>
 <h2 id="threads">Hilos y procesos<a class="headerlink" href="#threads" title="Permanent link">&para;</a></h2>
 <p>El analizador no cambia al analizar: un mismo analizador se puede compartir entre hilos, y el análisis se hace sin el GIL, así que los hilos analizan en paralelo. En Python 3.14t y 3.15t sin GIL el módulo no activa el GIL. El analizador pasa a otro proceso con pickle: se guarda la ruta absoluta al modelo o la marca del modelo del paquete. <code>copy.copy</code> y <code>copy.deepcopy</code> devuelven el mismo objeto. Dos analizadores son iguales si su modelo viene del mismo archivo (también por otra ruta o un enlace) que no cambió entre su creación, o si ambos usan el modelo del paquete; un analizador se puede guardar en una referencia débil (<code>weakref</code>).</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="10:2"><input checked="checked" id="__tabbed_10_1" name="__tabbed_10" type="radio" /><input id="__tabbed_10_2" name="__tabbed_10" type="radio" /><div class="tabbed-labels"><label for="__tabbed_10_1">Código</label><label for="__tabbed_10_2">Resultado</label></div>
@@ -1375,7 +1401,7 @@
       
       
     
-    <a href="https://www.linkedin.com/in/kouki91/" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
+    <a href="https://www.linkedin.com/in/sshkarin/" target="_blank" rel="noopener" title="www.linkedin.com" class="md-social__link">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
     </a>
   
