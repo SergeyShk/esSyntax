@@ -53,9 +53,8 @@ Description:
 Example:
     rm -rf target/compare/wheels
     uvx maturin@1.15.0 build --release --locked -o target/compare/wheels
-    uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0.dev6 \\
-        --with anyseg==0.6.0.dev7 --index https://test.pypi.org/simple/ \\
-        --index-strategy unsafe-best-match scripts/compare.py target/compare
+    uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0 \\
+        --with anyseg==0.6.0 scripts/compare.py target/compare
 """
 
 import argparse
@@ -153,7 +152,7 @@ STANZA_FILES = {
     "default": {
         "es/tokenize/combined_nocharlm.pt": "ed4a59d0dc061e1e358480c78ef70a43c37322a7e36ac5b99c834800d48fd112",
         "es/mwt/combined.pt": "940f87ac09794f4dc3c9f0ede9916642df8f43067bf8202b766936ac360fe3eb",
-        "es/pos/combined_charlm.pt": "8f720495414dc0edc28a4167826341e4165c0638335676e07251fdc4ceba37f4",
+        "es/pos/combined_charlm.pt": "b4b967c692a02d9fabe9fe1d217289814a18648c6b848da5a58229feafb81b24",
         "es/lemma/combined_nocharlm.pt": "acc745b47c4878d423a00bcb3b5d819cf3cbd043e7105981c690cf8079526b2e",
         "es/depparse/combined_charlm.pt": "9d83af22938e103c1cfbf678c117d8f9c2c06a03c8c5a17a26cdd9ce2ba1e3a4",
     }
@@ -169,7 +168,7 @@ STANZA_FILES = {
     "default_accurate": {
         "es/tokenize/combined_charlm.pt": "f94823633b8d24198f215d82a97745218b078bb9a142a9e032314f5e80926f5e",
         "es/mwt/combined.pt": "940f87ac09794f4dc3c9f0ede9916642df8f43067bf8202b766936ac360fe3eb",
-        "es/pos/combined_bertin-roberta.pt": "d11b9be32c1f517f38ce025d008c996e83e3f69ee4ccd469cef37aa81b72b16a",
+        "es/pos/combined_bertin-roberta.pt": "d8527e629525068f28000a25d2b4409228307fe808397dbba18dc44e77ab7d3a",
         "es/lemma/combined_charlm.pt": "081c24516c513faa67ed42b05bf80c9c783d549eb8bd97bf07ffbf2f3b20daec",
         "es/depparse/combined_bertin-roberta.pt": "1e9ba447db826e3a9c34b4eb3ae292a82dd684c27db8318ae9c5903b59f59e81",
     }

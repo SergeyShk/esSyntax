@@ -34,7 +34,7 @@ LAS en las partes de prueba de los treebanks de UD 2.19 (el script de evaluació
 | Entrada | AnCora | GSD | PUD | COSER |
 | :------ | -----: | --: | --: | ----: |
 | Texto a través de anySeg y esMorph | 89.46 | 81.57 | 82.35 | 65.70 |
-| Palabras de referencia con etiquetas de esMorph | 89.65 | 82.29 | 82.64 | 67.24 |
+| Palabras de referencia con etiquetas de esMorph | 89.65 | 82.29 | 82.64 | 67.25 |
 
 La primera línea es lo que dan `parse_text` y el comando para un texto sin procesar; la segunda deja fuera los errores del segmentador. AnCora y GSD son los treebanks del entrenamiento; PUD (oraciones traducidas de noticias y de Wikipedia) lo anotó Google con la misma guía que GSD, y COSER (habla rural transcrita) es nuevo para el modelo.
 
@@ -42,7 +42,7 @@ La primera línea es lo que dan `parse_text` y el comando para un texto sin proc
 
 Las relaciones siguen la guía de [Universal Dependencies](https://universaldependencies.org/u/dep/) y, donde calla, las convenciones de AnCora, el mayor treebank del español. Un clítico dativo y un objeto indirecto con `a` son `obl:arg`, no `iobj`, como en los dos treebanks (`Le di el libro.`, `Di el libro a María.`), y un clítico que duplica un objeto indirecto es `expl` (`Le di el libro a María.`); `se` de una pasiva es `expl:pass` (`Se venden pisos.`), mientras que GSD marca casi todo `se` como `expl:pv`.
 
-El modelo tiene cuatro puntos débiles conocidos. Un clítico que duplica un objeto indirecto recibe sobre todo `obl:arg`, como un clítico solo, en lugar de `expl` (`Le di el libro a María.`). Los clíticos de objeto directo `me`, `te`, `nos` y `os` reciben `obj` solo en parte de los casos, 9 de los 42 de los cuatro conjuntos de prueba: en `Me miró.` y `Te quiero mucho.` el clítico es `obj`, en `Llámame mañana.`, `expl:pv`. `se` de una oración impersonal recibe `expl:impers` en menos de la mitad de los casos, 11 de los 34 de AnCora test: en `Se habla de todo.` lo recibe, en `Se vive bien aquí.` recibe `expl:pass`. El modelo encuentra los vocativos en oraciones cortas (`Juan, ven aquí.`, `Hola, Juan.`), pero también da `vocative` a otras palabras ante una coma (`Hola, ¿cómo estás?`), y de sus 17 vocativos en los cuatro conjuntos de prueba uno es correcto.
+El modelo tiene cuatro puntos débiles conocidos. Un clítico que duplica un objeto indirecto recibe sobre todo `obl:arg`, como un clítico solo, en lugar de `expl` (`Le di el libro a María.`). Los clíticos de objeto directo `me`, `te`, `nos` y `os` reciben `obj` solo en parte de los casos, 9 de los 42 de los cuatro conjuntos de prueba: en `Me miró.` y `Te quiero mucho.` el clítico es `obj`, en `Llámame mañana.`, `expl:pv`. `se` de una oración impersonal recibe `expl:impers` en menos de la mitad de los casos, 11 de los 34 de AnCora test: en `Se habla de todo.` lo recibe, en `Se vive bien aquí.` recibe `expl:pass`. El modelo encuentra los vocativos en oraciones cortas (`Juan, ven aquí.`, `Hola, Juan.`), pero también da `vocative` a otras palabras ante una coma (`Hola, ¿cómo estás?`), y de sus 16 vocativos en los cuatro conjuntos de prueba uno es correcto.
 
 ## Modelo propio { #custom }
 

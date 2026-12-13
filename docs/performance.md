@@ -1,6 +1,6 @@
 # Comparison
 
-From raw text esSyntax parses more accurately than spaCy, its transformer model included, and UDPipe 1 on all four test sets: by 2.7-6.3 LAS points than spaCy `es_dep_news_trf` and by 5.8-12.3 than the others. It is level with the default Stanza model on AnCora and COSER and behind it on GSD and PUD, whose conventions that model learns from GSD; it is ahead of the AnCora model of Stanza on GSD and PUD and behind it by 1.3-1.9 points on AnCora and COSER; Stanza accurate, with a transformer, is ahead on all four sets. At the same time esSyntax parses 32 thousand words per second in one thread together with the esMorph tags - about as fast as the spaCy models without a transformer, 24 times faster than spaCy `es_dep_news_trf` and 28 times faster than Stanza - loads in 0.01 s and needs 120 MB of memory, 6 times less than the smallest spaCy model.
+From raw text esSyntax parses more accurately than spaCy, its transformer model included, and UDPipe 1 on all four test sets: by 3.0-7.1 LAS points than spaCy `es_dep_news_trf` and by 6.1-13.1 than the others. It is level with the default Stanza model on AnCora and COSER and behind it on GSD and PUD, whose conventions that model learns from GSD; it is ahead of the AnCora model of Stanza on GSD and PUD and behind it by 1.1-1.4 points on AnCora and COSER; Stanza accurate, with a transformer, is ahead on all four sets. At the same time esSyntax parses 31 thousand words per second in one thread together with the esMorph tags - 6-11 % slower than the spaCy models without a transformer, 23 times faster than spaCy `es_dep_news_trf` and 28 times faster than Stanza - loads in 0.02 s and needs 132 MB of memory, 5.6 times less than the smallest spaCy model.
 
 ## Quality { #quality }
 
@@ -22,14 +22,14 @@ Every system splits the text into sentences, tokens and words itself, as it work
 
 | System | AnCora | GSD | PUD | COSER |
 | :----- | -----: | --: | --: | ----: |
-| esSyntax | 91.76 / 88.98 | 86.89 / 80.77 | 89.71 / 82.12 | 73.68 / 65.43 |
+| esSyntax | 92.05 / 89.46 | 87.51 / 81.57 | 89.80 / 82.35 | 73.94 / 65.70 |
 | spaCy es_core_news_sm | 84.07 / 79.77 | 77.96 / 70.48 | 81.90 / 72.82 | 68.08 / 59.24 |
 | spaCy es_core_news_md | 84.73 / 80.63 | 78.46 / 71.23 | 82.45 / 73.63 | 68.07 / 59.64 |
 | spaCy es_core_news_lg | 84.81 / 80.84 | 78.15 / 70.99 | 82.73 / 73.83 | 66.53 / 58.37 |
 | spaCy es_dep_news_trf | 88.46 / 85.01 | 81.40 / 74.45 | 84.84 / 75.85 | 71.22 / 62.73 |
-| Stanza | 91.72 / 89.19 | 89.32 / 84.89 | 90.43 / 83.99 | 73.44 / 65.43 |
+| Stanza | 91.88 / 89.31 | 89.32 / 84.85 | 90.45 / 83.98 | 73.53 / 65.67 |
 | Stanza ancora | 92.92 / **90.90** | 86.12 / 80.20 | 89.30 / 81.41 | 73.90 / **66.76** |
-| Stanza accurate | 92.97 / 90.67 | 91.02 / **87.14** | 91.34 / **85.17** | 74.57 / 66.47 |
+| Stanza accurate | 93.05 / 90.75 | 90.85 / **86.94** | 91.38 / **85.16** | 74.37 / 66.56 |
 | UDPipe 1 | 84.12 / 78.73 | 77.28 / 68.48 | 82.15 / 72.19 | 67.10 / 58.24 |
 
 An error in the words or sentences carries over to the parse. spaCy does not split `del`, `al` and a verb with its clitics into words, and UDPipe 1 splits only some of them: from the gold words to raw text they lose 2.1-4.2 LAS points, while esSyntax and Stanza lose 0.1-0.8 outside COSER. COSER is transcribed speech without paragraphs, and on it every system finds the sentence boundaries worst.
@@ -56,14 +56,14 @@ The systems get the gold words and sentences, with `del` as `de` and `el` and a 
 
 | System | AnCora | GSD | PUD | COSER |
 | :----- | -----: | --: | --: | ----: |
-| esSyntax | 91.98 / 89.17 | 87.68 / 81.48 | 89.98 / 82.36 | 75.47 / 67.11 |
+| esSyntax | 92.26 / 89.65 | 88.26 / 82.29 | 90.12 / 82.64 | 75.63 / 67.25 |
 | spaCy es_core_news_sm | 87.64 / 82.93 | 82.24 / 74.35 | 85.34 / 75.79 | 71.00 / 61.79 |
 | spaCy es_core_news_md | 88.34 / 83.91 | 82.67 / 74.90 | 85.87 / 76.64 | 71.01 / 62.24 |
 | spaCy es_core_news_lg | 88.40 / 84.14 | 82.59 / 74.96 | 86.24 / 76.90 | 70.25 / 61.59 |
 | spaCy es_dep_news_trf | 92.33 / 88.57 | 85.87 / 78.42 | 88.30 / 78.82 | 73.62 / 64.83 |
-| Stanza | 91.86 / 89.32 | 90.02 / 85.51 | 90.85 / 84.37 | 75.99 / 67.74 |
+| Stanza | 92.02 / 89.44 | 89.98 / 85.45 | 90.85 / 84.34 | 75.99 / 67.92 |
 | Stanza ancora | 93.02 / **91.00** | 87.02 / 80.98 | 89.59 / 81.64 | 75.98 / 68.67 |
-| Stanza accurate | 93.12 / 90.82 | 91.68 / **87.78** | 91.74 / **85.52** | 77.22 / **68.77** |
+| Stanza accurate | 93.19 / 90.89 | 91.52 / **87.57** | 91.76 / **85.48** | 77.00 / **68.81** |
 | UDPipe 1 | 86.91 / 81.39 | 81.08 / 71.96 | 84.97 / 75.03 | 71.70 / 62.41 |
 
 Every system tags the words with its own tagger, as it does for the user. The parsers of Stanza also read the fine-grained AnCora tags (XPOS) of its tagger, which esMorph does not give, so the systems are not compared on the same morphology.
@@ -74,17 +74,17 @@ Parsing the gold words of AnCora test (53,622 words) in one thread, the best of 
 
 | System | Words/s | Loading, s | Memory, MB |
 | :----- | ------: | ---------: | ---------: |
-| esSyntax | 31,942 | **0.01** | **120** |
-| spaCy es_core_news_sm | **33,685** | 2.56 | 724 |
-| spaCy es_core_news_md | 31,697 | 1.96 | 955 |
-| spaCy es_core_news_lg | 31,484 | 2.03 | 1,525 |
-| spaCy es_dep_news_trf | 1,332 | 2.48 | 2,642 |
-| Stanza | 1,143 | 2.85 | 3,535 |
-| Stanza ancora | 1,146 | 2.90 | 3,592 |
-| Stanza accurate | 424 | 3.98 | 4,150 |
-| UDPipe 1 | 6,155 | 0.82 | 222 |
+| esSyntax | 30,853 | **0.02** | **132** |
+| spaCy es_core_news_sm | **34,754** | 2.28 | 733 |
+| spaCy es_core_news_md | 32,934 | 1.80 | 958 |
+| spaCy es_core_news_lg | 33,214 | 1.96 | 1,509 |
+| spaCy es_dep_news_trf | 1,335 | 2.21 | 3,112 |
+| Stanza | 1,114 | 3.03 | 5,027 |
+| Stanza ancora | 1,173 | 2.79 | 5,604 |
+| Stanza accurate | 441 | 3.68 | 5,948 |
+| UDPipe 1 | 6,035 | 0.82 | 240 |
 
-spaCy gets the words as a ready `Doc`, esSyntax as an anySeg document, and both tag them before parsing. Stanza accurate was measured on the first 20,034 words. The peak memory depends on the amount of text per call: the other systems got the whole AnCora test in one call, so the memory of Stanza accurate does not compare with theirs. The computer is an Apple M3 Pro with macOS 26 and other applications running: the 1-minute load average was below 4 (3.3-4.0) before every measurement. esSyntax and spaCy `es_core_news_sm` were measured once more, after the other systems, one after the other three times: 30,279-31,942 and 32,781-34,688 words per second.
+spaCy gets the words as a ready `Doc`, esSyntax as an anySeg document, and both tag them before parsing. Stanza accurate was measured on the first 20,034 words. The peak memory depends on the amount of text per call: the other systems got the whole AnCora test in one call, so the memory of Stanza accurate does not compare with theirs. The computer is an Apple M3 Pro with macOS 26 and other applications running: the 1-minute load average was below 4 (3.2-3.9) before every measurement of the table. esSyntax and spaCy `es_core_news_sm` were measured once more, after the other systems, one after the other three times: 30,113-30,344 and 33,857-34,811 words per second.
 
 ## How to reproduce { #reproduce }
 
@@ -93,8 +93,8 @@ The script `scripts/compare.py` downloads the test parts of the treebanks, the C
 ``` bash
 rm -rf target/compare/wheels
 uvx maturin@1.15.0 build --release --locked -o target/compare/wheels
-uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.7.0 --with anyseg==0.5.0 \
+uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.8.0 --with anyseg==0.6.0 \
     scripts/compare.py target/compare
 ```
 
-Versions: Python 3.11, esMorph 0.7.0, anySeg 0.5.0, spaCy 3.8.16 with the models 3.8.0 without NER, Stanza 1.15.0 with its models 1.15.0 on the CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 with the `spanish-ancora-ud-2.5-191206` model.
+Versions: Python 3.11, esMorph 0.8.0, anySeg 0.6.0, spaCy 3.8.16 with the models 3.8.0 without NER, Stanza 1.15.0 with its models 1.15.0 on the CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 with the `spanish-ancora-ud-2.5-191206` model.

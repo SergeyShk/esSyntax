@@ -40,6 +40,22 @@ def test_crate_version():
     assert crate == re.sub(r"\.dev(\d+)$", r"-dev.\1", package)
 
 
+@pytest.mark.skipif(".dev" in essyntax.__version__, reason="the texts name the released version")
+def test_release_texts():
+    # The crate README and the installation pages point to the model of this version: a model of
+    # another format is not loaded; CITATION.cff gives this version to Zenodo
+    version = essyntax.__version__
+    minor = version.rsplit(".", 1)[0]
+    readme = (ROOT / "crates" / "essyntax" / "README.md").read_text(encoding="utf-8")
+    assert f'essyntax = "{minor}"' in readme
+    assert set(re.findall(r"esSyntax/(?:raw|blob)/(\d[^/]*)/", readme)) == {version}
+    for page in ("installation.md", "installation.es.md"):
+        text = (ROOT / "docs" / page).read_text(encoding="utf-8")
+        assert set(re.findall(r"esSyntax/raw/(\d[^/]*)/", text)) == {version}, page
+    citation = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert re.search(rf"^version: {re.escape(version)}$", citation, re.M)
+
+
 def test_model_cache_key():
     # uv rebuilds the module when the model embedded in it changes
     with (ROOT / "pyproject.toml").open("rb") as file:
