@@ -70,7 +70,7 @@ Cada sistema etiqueta las palabras con su propio etiquetador, como lo hace para 
 
 ## Velocidad { #speed }
 
-El análisis de las palabras de referencia de la parte de prueba de AnCora (53 622 palabras) en un hilo, la mejor de seis pasadas (dos en cada una de tres rondas por todos los sistemas) sin la carga; esSyntax, junto con las etiquetas de esMorph. La carga es la importación y la creación del analizador con el análisis de la primera oración; la memoria, el pico del proceso.
+El análisis de las palabras de referencia de la parte de prueba de AnCora (53 622 palabras) en un hilo, la mejor de seis pasadas (dos en cada una de tres rondas por todos los sistemas) sin la carga; esSyntax, junto con las etiquetas de esMorph. La carga es la importación y la creación del analizador con el análisis de la primera oración, la más corta de las rondas; la memoria, el pico del proceso.
 
 | Sistema | Palabras/s | Carga, s | Memoria, MB |
 | :------ | ---------: | -------: | ----------: |
@@ -84,7 +84,7 @@ El análisis de las palabras de referencia de la parte de prueba de AnCora (53 6
 | Stanza accurate | 429 | 4.01 | 4411 |
 | UDPipe 1 | 6054 | 0.85 | 241 |
 
-spaCy recibe las palabras como un `Doc` ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas; cada par de pasadas empezó con una carga media de 1 minuto inferior a 4.
+spaCy recibe las palabras como un `Doc` ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El pico de los sistemas sobre torch varía además de una medición a otra: el de Stanza y Stanza ancora fue de 3.3 a 5.6 GB. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas; cada par de pasadas empezó con una carga media de 1 minuto inferior a 4.
 
 ## Cómo reproducir { #reproduce }
 

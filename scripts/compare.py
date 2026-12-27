@@ -36,12 +36,12 @@ Description:
     process with the number of threads the library chooses.
 
     Speed is measured after quality, every system in its own process in one thread, once the
-    1-minute load average is below `--max-load`, in `SPEED_ROUNDS` rounds of all the systems, of
-    which the fastest is taken: words per second on the gold words of AnCora test without loading,
-    the best of two runs (esSyntax together with esMorph lemmas and tags; slow systems - the first
-    sentences, `SPEED_WORDS`), the time of import and loading (together with the parse of the first
-    sentence: some systems load at the first parse), the peak memory of the process (RSS) and the
-    load average before and after.
+    1-minute load average is below `--max-load`, in `SPEED_ROUNDS` rounds of all the systems: words
+    per second on the gold words of AnCora test without loading, the best of two runs (esSyntax
+    together with esMorph lemmas and tags; slow systems - the first sentences, `SPEED_WORDS`), the
+    time of import and loading (together with the parse of the first sentence: some systems load at
+    the first parse), the peak memory of the process (RSS) and the load average before and after.
+    Of the rounds the fastest is taken, with the shortest loading and the largest memory of all.
 
     Writes results.json (a run of some systems, `--systems`, updates only their results),
     environment.json, the tables tables.md and tables.es.md and the parses in pred/ into the data
@@ -996,8 +996,8 @@ def measure(name: str, data: Path, max_load: float) -> dict:
 
 def fastest(runs: list[dict]) -> dict:
     """
-    The fastest measurement of a system with the shortest loading of all and the speeds of the
-    others
+    The fastest measurement of a system with the shortest loading and the largest memory of all
+    and the speeds of the others
 
     Arguments:
         runs (list[dict]): Measurements of the system
@@ -1008,6 +1008,7 @@ def fastest(runs: list[dict]) -> dict:
     best = max(runs, key=lambda run: run["words_per_second"])
     return best | {
         "load": min(run["load"] for run in runs),
+        "memory": max((run["memory"] for run in runs if run["memory"]), default=None),
         "rounds": [run["words_per_second"] for run in runs],
     }
 

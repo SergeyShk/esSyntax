@@ -70,7 +70,7 @@ Every system tags the words with its own tagger, as it does for the user. The pa
 
 ## Speed { #speed }
 
-Parsing the gold words of AnCora test (53,622 words) in one thread, the best of six runs (two in each of three rounds over all the systems) without loading; esSyntax together with the esMorph tags. Loading is the import and the creation of the parser with the parse of the first sentence; memory is the peak of the process.
+Parsing the gold words of AnCora test (53,622 words) in one thread, the best of six runs (two in each of three rounds over all the systems) without loading; esSyntax together with the esMorph tags. Loading is the import and the creation of the parser with the parse of the first sentence, the shortest of the rounds; memory is the peak of the process.
 
 | System | Words/s | Loading, s | Memory, MB |
 | :----- | ------: | ---------: | ---------: |
@@ -84,7 +84,7 @@ Parsing the gold words of AnCora test (53,622 words) in one thread, the best of 
 | Stanza accurate | 429 | 4.01 | 4,411 |
 | UDPipe 1 | 6,054 | 0.85 | 241 |
 
-spaCy gets the words as a ready `Doc`, esSyntax as an anySeg document, and both tag them before parsing. Stanza accurate was measured on the first 20,034 words. The peak memory depends on the amount of text per call: the other systems got the whole AnCora test in one call, so the memory of Stanza accurate does not compare with theirs. The computer is an Apple M3 Pro with macOS 26 and other applications running; every pair of runs started at a 1-minute load average below 4.
+spaCy gets the words as a ready `Doc`, esSyntax as an anySeg document, and both tag them before parsing. Stanza accurate was measured on the first 20,034 words. The peak memory depends on the amount of text per call: the other systems got the whole AnCora test in one call, so the memory of Stanza accurate does not compare with theirs. The peak of the systems on torch also varies between the measurements: that of Stanza and Stanza ancora was from 3.3 to 5.6 GB. The computer is an Apple M3 Pro with macOS 26 and other applications running; every pair of runs started at a 1-minute load average below 4.
 
 ## How to reproduce { #reproduce }
 
