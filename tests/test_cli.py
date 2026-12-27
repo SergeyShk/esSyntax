@@ -422,6 +422,22 @@ def test_conllu_line_ends_and_pieces(parser):
     assert (code, err) == (1, "essyntax: -: line 1: expected 10 tab-separated columns, got 1\n")
 
 
+def test_read_error():
+    # What was read before an error of reading is parsed
+    class Failing(Chunks):
+        def read(self, size):
+            if not self.data:
+                raise OSError(errno.EIO, os.strerror(errno.EIO))
+            return super().read(size)
+
+    paragraph = b"El gato duerme.\n\n"
+    data = (paragraph * command.CHUNK)[: 2 * command.CHUNK]
+    stdout, stderr = io.BytesIO(), io.StringIO()
+    assert command.run([], Failing(data, command.CHUNK), stdout, stderr) == 1
+    assert stderr.getvalue() == f"essyntax: -: {os.strerror(errno.EIO)}\n"
+    assert len(sentence_ids(stdout.getvalue().decode())) == len(data) // len(paragraph)
+
+
 def test_crlf_split_between_reads():
     # A chunk of reading ends between CR and LF: there is no blank line in the middle of a sentence
     pieces: list[bytes] = []
