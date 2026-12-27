@@ -38,7 +38,7 @@
 
     Calidad y velocidad frente a otros analizadores sintácticos del español
 
-    [:octicons-arrow-right-24: Comparación](performance.md)
+    [:octicons-arrow-right-24: Comparación](comparison.md)
 
 </div>
 

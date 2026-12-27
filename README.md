@@ -148,7 +148,7 @@ The code is distributed under the [MIT](https://github.com/SergeyShk/esSyntax/bl
 
 ## Citation
 
-If you use **esSyntax** in research or software, please cite it with the following BibTeX entry: this helps the project grow and be maintained. The same metadata is in [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub shows it under "Cite this repository". The Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) on Zenodo points to all versions of the library; the DOI of a version is on the page of its release.
+If you use **esSyntax** in research or software, please cite it with the following BibTeX entry: this helps the project grow and be maintained. The same metadata is in [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub shows it under "Cite this repository". The Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) on Zenodo points to all versions of the library; the DOI of a version is on its Zenodo page.
 
 ```bibtex
 @software{esSyntax,

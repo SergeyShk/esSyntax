@@ -70,7 +70,7 @@ Cada sistema etiqueta las palabras con su propio etiquetador, como lo hace para 
 
 ## Velocidad { #speed }
 
-El análisis de las palabras de referencia de la parte de prueba de AnCora (53 622 palabras) en un hilo, el mejor de dos análisis sin la carga; esSyntax, junto con las etiquetas de esMorph. La carga es la importación y la creación del analizador con el análisis de la primera oración; la memoria, el pico del proceso.
+El análisis de las palabras de referencia de la parte de prueba de AnCora (53 622 palabras) en un hilo, la más rápida de tres rondas sin la carga; esSyntax, junto con las etiquetas de esMorph. La carga es la importación y la creación del analizador con el análisis de la primera oración; la memoria, el pico del proceso.
 
 | Sistema | Palabras/s | Carga, s | Memoria, MB |
 | :------ | ---------: | -------: | ----------: |

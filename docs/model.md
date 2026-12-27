@@ -1,6 +1,6 @@
 # Model
 
-The package model is built into the extension module: no weights file is needed, and `Parser()` loads it in about 6 ms. Quality and speed compared with other parsers are on the [Comparison](performance.md) page.
+The package model is built into the extension module: no weights file is needed, and `Parser()` loads it in about 6 ms. Quality and speed compared with other parsers are on the [Comparison](comparison.md) page.
 
 ## Architecture { #architecture }
 

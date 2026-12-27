@@ -38,7 +38,7 @@
 
     Quality and speed compared with other parsers of Spanish
 
-    [:octicons-arrow-right-24: Comparison](performance.md)
+    [:octicons-arrow-right-24: Comparison](comparison.md)
 
 </div>
 

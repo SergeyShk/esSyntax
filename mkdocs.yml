@@ -8,7 +8,7 @@ nav:
       - About: index.md
       - Installation: installation.md
       - Model: model.md
-      - Comparison: performance.md
+      - Comparison: comparison.md
       - Authors: authors.md
     - Parser: parser.md
     - The essyntax command: cli.md
@@ -50,6 +50,14 @@ plugins:
       lang:
         - en
         - es
+  # Link cards; off locally as they need the system library cairo
+  - social:
+      enabled: !ENV [CI, false]
+      cards_layout_options:
+        background_color: "#ffffff"
+        color: "#c62828"
+        logo: docs/img/favicon.png
+        font_family: Source Sans 3
   - i18n:
       docs_structure: suffix
       fallback_to_default: true

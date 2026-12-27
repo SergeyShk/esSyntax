@@ -36,11 +36,12 @@ Description:
     process with the number of threads the library chooses.
 
     Speed is measured after quality, every system in its own process in one thread, once the
-    1-minute load average is below `--max-load`: words per second on the gold words of AnCora
-    test without loading, the best of two runs (esSyntax together with esMorph lemmas and tags;
-    slow systems - the first sentences, `SPEED_WORDS`), the time of import and loading (together
-    with the parse of the first sentence: some systems load at the first parse), the peak memory
-    of the process (RSS) and the load average before and after.
+    1-minute load average is below `--max-load`, in `SPEED_ROUNDS` rounds of all the systems, of
+    which the fastest is taken: words per second on the gold words of AnCora test without loading,
+    the best of two runs (esSyntax together with esMorph lemmas and tags; slow systems - the first
+    sentences, `SPEED_WORDS`), the time of import and loading (together with the parse of the first
+    sentence: some systems load at the first parse), the peak memory of the process (RSS) and the
+    load average before and after.
 
     Writes results.json (a run of some systems, `--systems`, updates only their results),
     environment.json, the tables tables.md and tables.es.md and the parses in pred/ into the data
@@ -185,6 +186,8 @@ BERT = ("bertin-project/bertin-roberta-base-spanish", "72b7e584ff8552880b39045a8
 STANZA_PROCESSORS = "tokenize,mwt,pos,lemma,depparse"
 # Set of the speed measurement
 SPEED_SET = "AnCora"
+# Speed is measured in rounds of all the systems in turn, so that a busy machine slows down all
+SPEED_ROUNDS = 3
 # Speed of slow systems - on the first sentences of AnCora test, at least so many words
 SPEED_WORDS = {"stanza-accurate": 20_000}
 # Variables of the number of threads: set for the process of the speed measurement before its start
@@ -991,6 +994,24 @@ def measure(name: str, data: Path, max_load: float) -> dict:
     return result | {"threads": 1, "load_average": {"before": before, "after": load_average()}}
 
 
+def fastest(runs: list[dict]) -> dict:
+    """
+    The fastest measurement of a system with the shortest loading of all and the speeds of the
+    others
+
+    Arguments:
+        runs (list[dict]): Measurements of the system
+
+    Returns:
+        dict: The measurement and `rounds`, words per second of every one
+    """
+    best = max(runs, key=lambda run: run["words_per_second"])
+    return best | {
+        "load": min(run["load"] for run in runs),
+        "rounds": [run["words_per_second"] for run in runs],
+    }
+
+
 def number(value: float, digits: int, spanish: bool) -> str:
     """Number with a thousands separator: in Spanish a space from five digits on"""
     text = f"{value:,.{digits}f}"
@@ -1030,8 +1051,8 @@ def tables(results: dict, spanish: bool = False) -> str:
         }
         speed_title = "Velocidad"
         speed_caption = (
-            "Un hilo, las palabras de referencia de AnCora test, el mejor de dos análisis sin la "
-            "carga (esSyntax junto con las etiquetas de esMorph); memoria - el pico de RSS del proceso"
+            "Un hilo, las palabras de referencia de AnCora test, la ronda más rápida sin la carga "
+            "(esSyntax junto con las etiquetas de esMorph); memoria - el pico de RSS del proceso"
         )
         speed_header = [
             "Sistema",
@@ -1058,7 +1079,7 @@ def tables(results: dict, spanish: bool = False) -> str:
         }
         speed_title = "Speed"
         speed_caption = (
-            "One thread, the gold words of AnCora test, the best of two runs without loading "
+            "One thread, the gold words of AnCora test, the fastest of the rounds without loading "
             "(esSyntax together with esMorph tags); memory - the peak RSS of the process"
         )
         speed_header = [
@@ -1170,9 +1191,11 @@ def main() -> None:
         # Speed - after quality, when other measurements do not load the machine
         if args.skip != "speed":
             gold(SPEED_SET, data)
-            for name in args.systems:
-                results.setdefault(name, {})["speed"] = measure(name, data, args.max_load)
-                speed = results[name]["speed"]
+            runs: dict[str, list[dict]] = {name: [] for name in args.systems}
+            for name in args.systems * SPEED_ROUNDS:
+                speed = measure(name, data, args.max_load)
+                runs[name].append(speed)
+                results.setdefault(name, {})["speed"] = fastest(runs[name])
                 print(
                     f"{TITLES[name]}: {speed['words_per_second']:,} words/s, "
                     f"load average {speed['load_average']['before']}",

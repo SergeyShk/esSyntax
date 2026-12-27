@@ -148,7 +148,7 @@ El código se distribuye bajo la licencia [MIT](https://github.com/SergeyShk/esS
 
 ## Cita
 
-Si usa **esSyntax** en investigación o en programas, cítelo con la siguiente entrada de BibTeX: así ayuda al desarrollo y al mantenimiento del proyecto. Los mismos metadatos están en [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub los muestra en «Cite this repository». El Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) en Zenodo apunta a todas las versiones de la biblioteca; el DOI de una versión está en la página de su publicación.
+Si usa **esSyntax** en investigación o en programas, cítelo con la siguiente entrada de BibTeX: así ayuda al desarrollo y al mantenimiento del proyecto. Los mismos metadatos están en [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub los muestra en «Cite this repository». El Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) en Zenodo apunta a todas las versiones de la biblioteca; el DOI de una versión está en su página de Zenodo.
 
 ```bibtex
 @software{esSyntax,

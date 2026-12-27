@@ -70,7 +70,7 @@ Every system tags the words with its own tagger, as it does for the user. The pa
 
 ## Speed { #speed }
 
-Parsing the gold words of AnCora test (53,622 words) in one thread, the best of two runs without loading; esSyntax together with the esMorph tags. Loading is the import and the creation of the parser with the parse of the first sentence; memory is the peak of the process.
+Parsing the gold words of AnCora test (53,622 words) in one thread, the fastest of three rounds without loading; esSyntax together with the esMorph tags. Loading is the import and the creation of the parser with the parse of the first sentence; memory is the peak of the process.
 
 | System | Words/s | Loading, s | Memory, MB |
 | :----- | ------: | ---------: | ---------: |
