@@ -23,6 +23,9 @@ HEADER = [
     "choice of licenses, the MIT license is the one used here, with the Unicode license of the Unicode",
     "data.",
     "",
+    "The musllinux wheels also carry libgcc_s of GCC (essyntax.libs/): GPL-3.0-or-later with the GCC Runtime",
+    "Library Exception 3.1, https://www.gnu.org/licenses/gcc-exception-3.1.html",
+    "",
 ]
 # The files of the MIT license and of the Unicode data; a crate without them has one license
 TEXTS = ("LICENSE-MIT", "LICENSE-UNICODE", "COPYRIGHT")

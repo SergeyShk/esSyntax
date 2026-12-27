@@ -51,6 +51,13 @@ jobs:
             echo "Version in Cargo.toml ($crate) does not match the tag ($GITHUB_REF_NAME)"
             exit 1
           fi
+      # Versions without .devN depend only on releases from PyPI
+      - name: Check release dependencies
+        run: |
+          if [[ "$(uv version --short)" != *.dev* ]] && grep -nE '\.dev[0-9]|^\[tool\.uv\.sources' pyproject.toml; then
+            echo "A release cannot depend on dev versions or on TestPyPI"
+            exit 1
+          fi
 
   # Every job builds an abi3 wheel for Python 3.11+ and wheels for the free-threaded Python 3.14t and
   # 3.15t, which abi3 does not cover
@@ -181,8 +188,10 @@ jobs:
           path: dist
           if-no-files-found: error
 
+  # One job per system with a loop over the interpreters: macOS arm64 runners are often short, and
+  # checking one interpreter takes seconds
   smoke:
-    name: smoke (${{ matrix.os }}, ${{ matrix.python-version }})
+    name: smoke (${{ matrix.os }})
     needs: wheels
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -190,7 +199,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest, windows-11-arm]
-        python-version: ["3.11", "3.14", "3.14t", "3.15", "3.15t"]
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -205,16 +213,19 @@ jobs:
         with:
           version: "0.13.5"
           enable-cache: false
-          python-version: ${{ matrix.python-version }}
       # essyntax is the wheel of this run, its dependencies anyseg and esmorph are wheels from PyPI,
       # and those in a dev version from TestPyPI (scripts/dev_deps.py)
       - name: Smoke test
         run: |
-          uv run --isolated --no-project --with pip python scripts/dev_deps.py deps
           version=$(ls dist/*.whl | head -n 1 | sed -E 's|.*/essyntax-([^-]+)-.*|\1|')
-          uv run --isolated --no-project --no-build --find-links dist --find-links deps \
-            --with "essyntax==$version" \
-            python scripts/smoke.py ${{ github.event_name == 'push' && github.ref_name || '' }}
+          for python in 3.11 3.14 3.14t 3.15 3.15t; do
+            echo "::group::Python $python"
+            uv run --isolated --no-project --python "$python" --with pip python scripts/dev_deps.py "deps-$python"
+            uv run --isolated --no-project --no-build --find-links dist --find-links "deps-$python" \
+              --with "essyntax==$version" --python "$python" \
+              python scripts/smoke.py ${{ github.event_name == 'push' && github.ref_name || '' }}
+            echo "::endgroup::"
+          done
         shell: bash
 
   # The musllinux wheels are checked in the musllinux image: it has Python 3.11, 3.14t and 3.15t
