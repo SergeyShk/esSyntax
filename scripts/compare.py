@@ -1051,7 +1051,7 @@ def tables(results: dict, spanish: bool = False) -> str:
         }
         speed_title = "Velocidad"
         speed_caption = (
-            "Un hilo, las palabras de referencia de AnCora test, la ronda más rápida sin la carga "
+            "Un hilo, las palabras de referencia de AnCora test, la mejor pasada sin la carga "
             "(esSyntax junto con las etiquetas de esMorph); memoria - el pico de RSS del proceso"
         )
         speed_header = [
@@ -1079,7 +1079,7 @@ def tables(results: dict, spanish: bool = False) -> str:
         }
         speed_title = "Speed"
         speed_caption = (
-            "One thread, the gold words of AnCora test, the fastest of the rounds without loading "
+            "One thread, the gold words of AnCora test, the best run without loading "
             "(esSyntax together with esMorph tags); memory - the peak RSS of the process"
         )
         speed_header = [

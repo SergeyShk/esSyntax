@@ -1,6 +1,6 @@
 # Comparación
 
-Desde el texto en bruto esSyntax analiza con más precisión que spaCy, incluido su modelo de transformer, y que UDPipe 1 en los cuatro conjuntos de prueba: 3.0-7.1 puntos de LAS más que spaCy `es_dep_news_trf` y 6.1-13.1 más que los demás. Está a la par del modelo por defecto de Stanza en AnCora y COSER y por detrás de él en GSD y PUD, cuyas convenciones ese modelo aprende de GSD; supera al modelo AnCora de Stanza en GSD y PUD y queda 1.1-1.4 puntos por detrás de él en AnCora y COSER; Stanza accurate, con un transformer, va por delante en los cuatro conjuntos. A la vez esSyntax analiza 31 mil palabras por segundo en un hilo junto con las etiquetas de esMorph - un 6-11 % más lento que los modelos de spaCy sin transformer, 23 veces más rápido que spaCy `es_dep_news_trf` y 28 veces más rápido que Stanza -, se carga en 0.02 s y necesita 132 MB de memoria, 5.6 veces menos que el modelo más pequeño de spaCy.
+Desde el texto en bruto esSyntax analiza con más precisión que spaCy, incluido su modelo de transformer, y que UDPipe 1 en los cuatro conjuntos de prueba: 3.0-7.1 puntos de LAS más que spaCy `es_dep_news_trf` y 6.1-13.1 más que los demás. Está a la par del modelo por defecto de Stanza en AnCora y COSER y por detrás de él en GSD y PUD, cuyas convenciones ese modelo aprende de GSD; supera al modelo AnCora de Stanza en GSD y PUD y queda 1.1-1.4 puntos por detrás de él en AnCora y COSER; Stanza accurate, con un transformer, va por delante en los cuatro conjuntos. A la vez esSyntax analiza 31 mil palabras por segundo en un hilo junto con las etiquetas de esMorph - un 7-12 % más lento que los modelos de spaCy sin transformer, 23 veces más rápido que spaCy `es_dep_news_trf` y 28 veces más rápido que Stanza -, se carga en 0.04 s y necesita 133 MB de memoria, 5.6 veces menos que el modelo más pequeño de spaCy.
 
 ## Calidad { #quality }
 
@@ -70,21 +70,21 @@ Cada sistema etiqueta las palabras con su propio etiquetador, como lo hace para 
 
 ## Velocidad { #speed }
 
-El análisis de las palabras de referencia de la parte de prueba de AnCora (53 622 palabras) en un hilo, la más rápida de tres rondas sin la carga; esSyntax, junto con las etiquetas de esMorph. La carga es la importación y la creación del analizador con el análisis de la primera oración; la memoria, el pico del proceso.
+El análisis de las palabras de referencia de la parte de prueba de AnCora (53 622 palabras) en un hilo, la mejor de seis pasadas (dos en cada una de tres rondas por todos los sistemas) sin la carga; esSyntax, junto con las etiquetas de esMorph. La carga es la importación y la creación del analizador con el análisis de la primera oración; la memoria, el pico del proceso.
 
 | Sistema | Palabras/s | Carga, s | Memoria, MB |
 | :------ | ---------: | -------: | ----------: |
-| esSyntax | 30 853 | **0.02** | **132** |
-| spaCy es_core_news_sm | **34 754** | 2.28 | 733 |
-| spaCy es_core_news_md | 32 934 | 1.80 | 958 |
-| spaCy es_core_news_lg | 33 214 | 1.96 | 1509 |
-| spaCy es_dep_news_trf | 1335 | 2.21 | 3112 |
-| Stanza | 1114 | 3.03 | 5027 |
-| Stanza ancora | 1173 | 2.79 | 5604 |
-| Stanza accurate | 441 | 3.68 | 5948 |
-| UDPipe 1 | 6035 | 0.82 | 240 |
+| esSyntax | 30 885 | **0.04** | **133** |
+| spaCy es_core_news_sm | **35 269** | 2.13 | 742 |
+| spaCy es_core_news_md | 33 454 | 1.79 | 960 |
+| spaCy es_core_news_lg | 33 036 | 1.92 | 1508 |
+| spaCy es_dep_news_trf | 1344 | 2.22 | 2878 |
+| Stanza | 1114 | 2.80 | 3503 |
+| Stanza ancora | 1113 | 2.77 | 3312 |
+| Stanza accurate | 429 | 4.01 | 4411 |
+| UDPipe 1 | 6054 | 0.85 | 241 |
 
-spaCy recibe las palabras como un `Doc` ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas: la carga media de 1 minuto era inferior a 4 (3.2-3.9) antes de cada medición de la tabla. esSyntax y spaCy `es_core_news_sm` se midieron de nuevo, después de los demás sistemas, uno tras otro tres veces: 30 113-30 344 y 33 857-34 811 palabras por segundo.
+spaCy recibe las palabras como un `Doc` ya hecho, y esSyntax, como un documento de anySeg; ambos las etiquetan antes del análisis. Stanza accurate se midió con las primeras 20 034 palabras. El pico de memoria depende de la cantidad de texto por llamada: los demás sistemas recibieron toda la parte de prueba de AnCora en una llamada, así que la memoria de Stanza accurate no se compara con la suya. El ordenador es un Apple M3 Pro con macOS 26 y otras aplicaciones abiertas; cada par de pasadas empezó con una carga media de 1 minuto inferior a 4.
 
 ## Cómo reproducir { #reproduce }
 
@@ -97,4 +97,4 @@ uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.
     scripts/compare.py target/compare
 ```
 
-Versiones: Python 3.11, esMorph 0.8.0, anySeg 0.6.0, spaCy 3.8.16 con los modelos 3.8.0 sin NER, Stanza 1.15.0 con sus modelos 1.15.0 en la CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 con el modelo `spanish-ancora-ud-2.5-191206`.
+Versiones: Python 3.11, esMorph 0.8.0, anySeg 0.7.0, spaCy 3.8.16 con los modelos 3.8.0 sin NER, Stanza 1.15.0 con sus modelos 1.15.0 en la CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 con el modelo `spanish-ancora-ud-2.5-191206`.

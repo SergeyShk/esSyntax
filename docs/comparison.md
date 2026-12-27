@@ -1,6 +1,6 @@
 # Comparison
 
-From raw text esSyntax parses more accurately than spaCy, its transformer model included, and UDPipe 1 on all four test sets: by 3.0-7.1 LAS points than spaCy `es_dep_news_trf` and by 6.1-13.1 than the others. It is level with the default Stanza model on AnCora and COSER and behind it on GSD and PUD, whose conventions that model learns from GSD; it is ahead of the AnCora model of Stanza on GSD and PUD and behind it by 1.1-1.4 points on AnCora and COSER; Stanza accurate, with a transformer, is ahead on all four sets. At the same time esSyntax parses 31 thousand words per second in one thread together with the esMorph tags - 6-11 % slower than the spaCy models without a transformer, 23 times faster than spaCy `es_dep_news_trf` and 28 times faster than Stanza - loads in 0.02 s and needs 132 MB of memory, 5.6 times less than the smallest spaCy model.
+From raw text esSyntax parses more accurately than spaCy, its transformer model included, and UDPipe 1 on all four test sets: by 3.0-7.1 LAS points than spaCy `es_dep_news_trf` and by 6.1-13.1 than the others. It is level with the default Stanza model on AnCora and COSER and behind it on GSD and PUD, whose conventions that model learns from GSD; it is ahead of the AnCora model of Stanza on GSD and PUD and behind it by 1.1-1.4 points on AnCora and COSER; Stanza accurate, with a transformer, is ahead on all four sets. At the same time esSyntax parses 31 thousand words per second in one thread together with the esMorph tags - 7-12 % slower than the spaCy models without a transformer, 23 times faster than spaCy `es_dep_news_trf` and 28 times faster than Stanza - loads in 0.04 s and needs 133 MB of memory, 5.6 times less than the smallest spaCy model.
 
 ## Quality { #quality }
 
@@ -70,21 +70,21 @@ Every system tags the words with its own tagger, as it does for the user. The pa
 
 ## Speed { #speed }
 
-Parsing the gold words of AnCora test (53,622 words) in one thread, the fastest of three rounds without loading; esSyntax together with the esMorph tags. Loading is the import and the creation of the parser with the parse of the first sentence; memory is the peak of the process.
+Parsing the gold words of AnCora test (53,622 words) in one thread, the best of six runs (two in each of three rounds over all the systems) without loading; esSyntax together with the esMorph tags. Loading is the import and the creation of the parser with the parse of the first sentence; memory is the peak of the process.
 
 | System | Words/s | Loading, s | Memory, MB |
 | :----- | ------: | ---------: | ---------: |
-| esSyntax | 30,853 | **0.02** | **132** |
-| spaCy es_core_news_sm | **34,754** | 2.28 | 733 |
-| spaCy es_core_news_md | 32,934 | 1.80 | 958 |
-| spaCy es_core_news_lg | 33,214 | 1.96 | 1,509 |
-| spaCy es_dep_news_trf | 1,335 | 2.21 | 3,112 |
-| Stanza | 1,114 | 3.03 | 5,027 |
-| Stanza ancora | 1,173 | 2.79 | 5,604 |
-| Stanza accurate | 441 | 3.68 | 5,948 |
-| UDPipe 1 | 6,035 | 0.82 | 240 |
+| esSyntax | 30,885 | **0.04** | **133** |
+| spaCy es_core_news_sm | **35,269** | 2.13 | 742 |
+| spaCy es_core_news_md | 33,454 | 1.79 | 960 |
+| spaCy es_core_news_lg | 33,036 | 1.92 | 1,508 |
+| spaCy es_dep_news_trf | 1,344 | 2.22 | 2,878 |
+| Stanza | 1,114 | 2.80 | 3,503 |
+| Stanza ancora | 1,113 | 2.77 | 3,312 |
+| Stanza accurate | 429 | 4.01 | 4,411 |
+| UDPipe 1 | 6,054 | 0.85 | 241 |
 
-spaCy gets the words as a ready `Doc`, esSyntax as an anySeg document, and both tag them before parsing. Stanza accurate was measured on the first 20,034 words. The peak memory depends on the amount of text per call: the other systems got the whole AnCora test in one call, so the memory of Stanza accurate does not compare with theirs. The computer is an Apple M3 Pro with macOS 26 and other applications running: the 1-minute load average was below 4 (3.2-3.9) before every measurement of the table. esSyntax and spaCy `es_core_news_sm` were measured once more, after the other systems, one after the other three times: 30,113-30,344 and 33,857-34,811 words per second.
+spaCy gets the words as a ready `Doc`, esSyntax as an anySeg document, and both tag them before parsing. Stanza accurate was measured on the first 20,034 words. The peak memory depends on the amount of text per call: the other systems got the whole AnCora test in one call, so the memory of Stanza accurate does not compare with theirs. The computer is an Apple M3 Pro with macOS 26 and other applications running; every pair of runs started at a 1-minute load average below 4.
 
 ## How to reproduce { #reproduce }
 
@@ -97,4 +97,4 @@ uvx uv@0.13.5 run --with target/compare/wheels/essyntax-*.whl --with esmorph==0.
     scripts/compare.py target/compare
 ```
 
-Versions: Python 3.11, esMorph 0.8.0, anySeg 0.6.0, spaCy 3.8.16 with the models 3.8.0 without NER, Stanza 1.15.0 with its models 1.15.0 on the CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 with the `spanish-ancora-ud-2.5-191206` model.
+Versions: Python 3.11, esMorph 0.8.0, anySeg 0.7.0, spaCy 3.8.16 with the models 3.8.0 without NER, Stanza 1.15.0 with its models 1.15.0 on the CPU (torch 2.14.1, transformers 4.57.6), UDPipe 1.4.0.1 with the `spanish-ancora-ud-2.5-191206` model.
