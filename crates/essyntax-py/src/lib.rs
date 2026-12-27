@@ -8,8 +8,8 @@ use std::time::SystemTime;
 
 use pyo3::exceptions::{PyOSError, PyOverflowError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList, PyMapping, PyString, PyTuple};
-use pyo3::{IntoPyObjectExt, intern};
+use pyo3::types::{PyBool, PyDict, PyList, PyMapping, PyString, PyTuple};
+use pyo3::{IntoPyObjectExt, PyTypeInfo};
 
 /// The model of the package: the weights `data/es-syntax.bin` (CC BY-SA 4.0, LICENSE-MODEL.txt)
 /// are embedded in the module
@@ -123,7 +123,9 @@ fn model_path(path: &Bound<'_, PyAny>) -> PyResult<PathBuf> {
             value,
         )
     };
-    let text = match (py.import(intern!(py, "os"))?).call_method1(intern!(py, "fspath"), (path,)) {
+    let text = match (py.import(PyString::intern(py, "os"))?)
+        .call_method1(PyString::intern(py, "fspath"), (path,))
+    {
         Ok(text) => text,
         Err(err) if err.is_instance_of::<PyTypeError>(py) => return Err(wrong(path)),
         Err(err) => return Err(err),
@@ -184,49 +186,72 @@ fn type_error(message: &str, value: &Bound<'_, PyAny>) -> PyErr {
     PyTypeError::new_err(format!("{message}, not {name}"))
 }
 
-/// The values of the items of a collection of strings: `item(number, item)`
+/// The values of the items of a collection of strings: `item(number, item)`; `sentence` - the number
+/// of the sentence in `parse_many`
 fn collect<T>(
     value: &Bound<'_, PyAny>,
     what: &str,
+    sentence: Option<usize>,
     mut item: impl FnMut(usize, Bound<'_, PyAny>) -> PyResult<T>,
 ) -> PyResult<Vec<T>> {
     if value.is_instance_of::<PyString>() {
         return Err(PyTypeError::new_err(format!(
-            "{what}: expected a collection of strings, not a string: pass a list"
+            "{what}{}: expected a collection of strings, not a string: pass a list",
+            of_sentence(sentence)
         )));
     }
-    let items = value
-        .try_iter()
-        .map_err(|_| type_error(&format!("{what}: expected a collection of strings"), value))?;
+    let items = value.try_iter().map_err(|_| {
+        let of = of_sentence(sentence);
+        type_error(
+            &format!("{what}{of}: expected a collection of strings"),
+            value,
+        )
+    })?;
     (items.enumerate())
         .map(|(number, element)| item(number, element?))
         .collect()
 }
 
-fn string(item: &Bound<'_, PyAny>, what: &str, number: usize) -> PyResult<String> {
-    let text = item
-        .cast::<PyString>()
-        .map_err(|_| type_error(&format!("{what}: item {number} must be a string"), item))?;
+fn string(
+    item: &Bound<'_, PyAny>,
+    what: &str,
+    number: usize,
+    sentence: Option<usize>,
+) -> PyResult<String> {
+    let text = item.cast::<PyString>().map_err(|_| {
+        let of = of_sentence(sentence);
+        type_error(&format!("{what}: item {number}{of} must be a string"), item)
+    })?;
     lossy(text)
 }
 
 /// The strings of a collection; `none` - what replaces `None` (if `None` is allowed)
-fn strings(value: &Bound<'_, PyAny>, what: &str, none: Option<&str>) -> PyResult<Vec<String>> {
-    collect(value, what, |number, item| match none {
+fn strings(
+    value: &Bound<'_, PyAny>,
+    what: &str,
+    none: Option<&str>,
+    sentence: Option<usize>,
+) -> PyResult<Vec<String>> {
+    collect(value, what, sentence, |number, item| match none {
         Some(none) if item.is_none() => Ok(none.to_owned()),
-        _ => string(&item, what, number),
+        _ => string(&item, what, number, sentence),
     })
 }
 
 /// The lemmas of the words: strings or `None` - the lemma is unknown
-fn lemmas(value: &Bound<'_, PyAny>, what: &str) -> PyResult<Vec<Option<String>>> {
-    collect(value, what, |number, item| {
+fn lemmas(
+    value: &Bound<'_, PyAny>,
+    what: &str,
+    sentence: Option<usize>,
+) -> PyResult<Vec<Option<String>>> {
+    collect(value, what, sentence, |number, item| {
         if item.is_none() {
             return Ok(None);
         }
         let text = item.cast::<PyString>().map_err(|_| {
+            let of = of_sentence(sentence);
             type_error(
-                &format!("{what}: item {number} must be a string or None"),
+                &format!("{what}: item {number}{of} must be a string or None"),
                 &item,
             )
         })?;
@@ -236,17 +261,18 @@ fn lemmas(value: &Bound<'_, PyAny>, what: &str) -> PyResult<Vec<Option<String>>>
 
 /// The features of the words in the CoNLL-U notation: from a string, a mapping "feature - value"
 /// (as `feats` of esMorph) or `None`
-fn feats(value: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
-    collect(value, "feats", |number, item| {
+fn feats(value: &Bound<'_, PyAny>, sentence: Option<usize>) -> PyResult<Vec<String>> {
+    collect(value, "feats", sentence, |number, item| {
         if item.is_none() {
             return Ok("_".to_owned());
         }
         if item.is_instance_of::<PyString>() {
-            return string(&item, "feats", number);
+            return string(&item, "feats", number, sentence);
         }
         let Ok(mapping) = item.cast::<PyMapping>() else {
+            let of = of_sentence(sentence);
             return Err(type_error(
-                &format!("feats: item {number} must be a string, a mapping or None"),
+                &format!("feats: item {number}{of} must be a string, a mapping or None"),
                 &item,
             ));
         };
@@ -257,7 +283,8 @@ fn feats(value: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
                 (Ok(name), Ok(value)) => pairs.push((lossy(name)?, lossy(value)?)),
                 _ => {
                     return Err(PyTypeError::new_err(format!(
-                        "feats: the features of word {number} and their values must be strings"
+                        "feats: the features of word {number}{} and their values must be strings",
+                        of_sentence(sentence)
                     )));
                 }
             }
@@ -312,9 +339,9 @@ fn sentence(
     lemmas: Option<&Bound<'_, PyAny>>,
     number: Option<usize>,
 ) -> PyResult<Sentence> {
-    let words = strings(words, "words", None)?;
-    let upos = strings(upos, "upos", None)?;
-    let feats = self::feats(feats)?;
+    let words = strings(words, "words", None, number)?;
+    let upos = strings(upos, "upos", None, number)?;
+    let feats = self::feats(feats, number)?;
     if upos.len() != words.len() || feats.len() != words.len() {
         return Err(PyValueError::new_err(format!(
             "Every word{} must have a part of speech and features: {} words, {} parts of speech, \
@@ -327,7 +354,7 @@ fn sentence(
     }
     let lemmas = match lemmas.filter(|lemmas| !lemmas.is_none()) {
         None => vec![None; words.len()],
-        Some(lemmas) => self::lemmas(lemmas, "lemmas")?,
+        Some(lemmas) => self::lemmas(lemmas, "lemmas", number)?,
     };
     if lemmas.len() != words.len() {
         return Err(PyValueError::new_err(format!(
@@ -376,9 +403,9 @@ fn parse_all<'p>(
 fn is_document(value: &Bound<'_, PyAny>) -> PyResult<bool> {
     let py = value.py();
     for name in [
-        intern!(py, "column"),
-        intern!(py, "sentences"),
-        intern!(py, "set_columns"),
+        &PyString::intern(py, "column"),
+        &PyString::intern(py, "sentences"),
+        &PyString::intern(py, "set_columns"),
     ] {
         if !value.hasattr(name)? {
             return Ok(false);
@@ -506,27 +533,33 @@ impl Parser {
                 "Expected an anySeg document, not a string: parse_text parses text",
             ));
         }
-        if !document.hasattr(intern!(py, "column"))?
-            || !document.hasattr(intern!(py, "set_columns"))?
+        if !document.hasattr(PyString::intern(py, "column"))?
+            || !document.hasattr(PyString::intern(py, "set_columns"))?
         {
             return Err(type_error(
                 "Expected an anySeg document or an object with column, sentences and set_columns",
                 document,
             ));
         }
-        let column = |name: &str| document.call_method1(intern!(py, "column"), (name,));
-        let forms = strings(&column("form")?, "form", None)?;
+        let column = |name: &str| document.call_method1(PyString::intern(py, "column"), (name,));
+        let forms = strings(&column("form")?, "form", None, None)?;
         // The column is read once: column may return a generator
-        let upos = strings(&column("upos")?, "upos", Some(""))?;
-        if upos.iter().any(|tag| tag.is_empty() || tag == "_") {
-            return Err(PyValueError::new_err(
+        let upos = strings(&column("upos")?, "upos", Some(""), None)?;
+        let missing = |tag: &String| tag.is_empty() || tag == "_";
+        if let Some(at) = upos.iter().position(missing) {
+            return Err(PyValueError::new_err(if upos.iter().all(missing) {
                 "The words of the document have no parts of speech: annotate it first, for \
-                 example document = esmorph.Analyzer().annotate(document)",
-            ));
+                 example document = esmorph.Analyzer().annotate(document)"
+                    .to_owned()
+            } else {
+                format!(
+                    "upos: word {at} has no part of speech, while other words of the document do"
+                )
+            }));
         }
         check_upos(&upos, None)?;
-        let feats = feats(&column("feats")?)?;
-        let lemmas = lemmas(&column("lemma")?, "lemma")?;
+        let feats = feats(&column("feats")?, None)?;
+        let lemmas = lemmas(&column("lemma")?, "lemma", None)?;
         if upos.len() != forms.len() || feats.len() != forms.len() || lemmas.len() != forms.len() {
             return Err(PyValueError::new_err(format!(
                 "The columns of the document have different lengths: form {}, lemma {}, upos {}, \
@@ -545,18 +578,18 @@ impl Parser {
         };
         let mut sentences = Vec::new();
         let mut next = 0;
-        let all = document.getattr(intern!(py, "sentences"))?;
+        let all = document.getattr(PyString::intern(py, "sentences"))?;
         let all = (all.try_iter())
             .map_err(|_| type_error("The sentences of the document must be a collection", &all))?;
         for sentence in all {
-            let words = sentence?.getattr(intern!(py, "words"))?;
+            let words = sentence?.getattr(PyString::intern(py, "words"))?;
             let words = words
                 .try_iter()
                 .map_err(|_| type_error("The words of a sentence must be a collection", &words))?;
             let (mut start, mut count) = (next, 0);
             for word in words {
                 if count == 0 {
-                    let index = word?.getattr(intern!(py, "index"))?;
+                    let index = word?.getattr(PyString::intern(py, "index"))?;
                     // An integer out of range is a number beyond the document, not a type error
                     start = match index.extract::<isize>() {
                         Ok(index) => usize::try_from(index).map_err(|_| unordered())?,
@@ -604,7 +637,7 @@ impl Parser {
         let columns = PyDict::new(py);
         columns.set_item("head", heads)?;
         columns.set_item("deprel", deprels)?;
-        document.call_method(intern!(py, "set_columns"), (), Some(&columns))?;
+        document.call_method(PyString::intern(py, "set_columns"), (), Some(&columns))?;
         probs.then(|| PyList::new(py, found)).transpose()
     }
 }
@@ -633,12 +666,20 @@ impl Parser {
         })
     }
 
-    /// Parsers are equal if their model comes from one file (or both are the model of the package)
-    fn __eq__(&self, other: PyRef<'_, Self>) -> bool {
-        match (&self.key, &other.key) {
+    /// Parsers are equal if their model comes from one file (or both are the model of the package).
+    /// The type is checked here: PyO3 would make an error of it, and the first one takes a cell (see
+    /// `_essyntax`)
+    fn __eq__(&self, other: &Bound<'_, PyAny>) -> Py<PyAny> {
+        let py = other.py();
+        let Ok(other) = other.cast::<Self>() else {
+            return py.NotImplemented();
+        };
+        let other = other.get();
+        let equal = match (&self.key, &other.key) {
             (Some(key), Some(other)) => key == other,
             _ => self.path == other.path,
-        }
+        };
+        PyBool::new(py, equal).to_owned().into_any().unbind()
     }
 
     fn __hash__(&self) -> u64 {
@@ -672,14 +713,20 @@ impl Parser {
         slf: &Bound<'py, Self>,
     ) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyTuple>)> {
         let py = slf.py();
-        let args = PyTuple::new(py, [slf.get().path.clone().into_bound_py_any(py)?])?;
+        // A string: Path of Python 3.13 is not read by earlier versions
+        let path = slf.get().path.as_deref().map(Path::as_os_str);
+        let args = PyTuple::new(py, [path.into_bound_py_any(py)?])?;
         Ok((slf.get_type().into_any(), args))
     }
 
     /// The absolute path to the model file; None - the model of the package
     #[getter]
-    fn path(&self) -> Option<PathBuf> {
-        self.path.clone()
+    fn path<'py>(&self, py: Python<'py>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let to_python = |path: &PathBuf| {
+            py.import("pathlib")?
+                .call_method1("Path", (path.as_os_str(),))
+        };
+        self.path.as_ref().map(to_python).transpose()
     }
 
     /// The relations the model gives
@@ -914,7 +961,7 @@ impl Parser {
     ///     TypeError: If the text is not a string, the segmenter has no segment, segment does not
     ///         return a document, the analyzer has no annotate, annotate returns something else
     ///         than a document or None, or probs is not a bool
-    ///     ValueError: If the analyzer did not give the words their parts of speech
+    ///     ValueError: If the analyzer did not give every word a part of speech
     ///
     /// Example:
     ///     >>> document = Parser().parse_text("Salió del cine.")
@@ -965,7 +1012,7 @@ impl Parser {
             Some(analyzer) => analyzer,
             None => default_analyzer(py)?,
         };
-        let document = segmenter.call_method1(intern!(py, "segment"), (text,))?;
+        let document = segmenter.call_method1(PyString::intern(py, "segment"), (text,))?;
         if !is_document(&document)? {
             return Err(type_error(
                 "segmenter: segment must return an anySeg document",
@@ -973,7 +1020,7 @@ impl Parser {
             ));
         }
         // esMorph returns a new document when it splits a token into words
-        let annotated = analyzer.call_method1(intern!(py, "annotate"), (&document,))?;
+        let annotated = analyzer.call_method1(PyString::intern(py, "annotate"), (&document,))?;
         let document = if annotated.is_none() {
             document
         } else if is_document(&annotated)? {
@@ -993,6 +1040,12 @@ impl Parser {
 
 #[pymodule(gil_used = false)]
 fn _essyntax(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    // PyO3 keeps the length function of iterators and the type Mapping in cells that their first use
+    // takes without the GIL: a process forked at that moment would wait for them forever. They are
+    // taken here, on import, and `intern!` and `PathBuf` in the results of methods, which have such
+    // cells too, are not used
+    PyTuple::empty(m.py()).try_iter()?.size_hint();
+    PyMapping::type_object(m.py());
     m.add("__version__", package_version())?;
     m.add_class::<Parser>()?;
     Ok(())

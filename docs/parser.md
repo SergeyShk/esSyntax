@@ -69,7 +69,7 @@ Splits the text into sentences, tokens and their words with the [anySeg](https:/
 | `analyzer` | `esmorph.Analyzer` | `None` | A morphological analyzer or an object with the `annotate` method, which returns the annotated document or `None` if it filled the given one; by default `Analyzer()` |
 | `probs` | `bool` | `False` | Return the probabilities of the words too |
 
-Exceptions: `TypeError` - the text is not a string, the segmenter has no `segment` method, `segment` returned no document, the analyzer has no `annotate` method or `annotate` returned neither a document nor `None`; `ValueError` - the analyzer gave the words no parts of speech.
+Exceptions: `TypeError` - the text is not a string, the segmenter has no `segment` method, `segment` returned no document, the analyzer has no `annotate` method or `annotate` returned neither a document nor `None`; `ValueError` - the analyzer did not give every word a part of speech.
 
 === "Code"
 

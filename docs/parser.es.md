@@ -69,7 +69,7 @@ Divide el texto en oraciones, tokens y sus palabras con el segmentador [anySeg](
 | `analyzer` | `esmorph.Analyzer` | `None` | Un analizador morfológico o un objeto con el método `annotate`, que devuelve el documento anotado o `None` si rellenó el dado; por defecto, `Analyzer()` |
 | `probs` | `bool` | `False` | Devolver también las probabilidades de las palabras |
 
-Excepciones: `TypeError` - el texto no es una cadena, el segmentador no tiene el método `segment`, `segment` no devolvió un documento, el analizador no tiene el método `annotate` o `annotate` no devolvió ni un documento ni `None`; `ValueError` - el analizador no dio categorías gramaticales a las palabras.
+Excepciones: `TypeError` - el texto no es una cadena, el segmentador no tiene el método `segment`, `segment` no devolvió un documento, el analizador no tiene el método `annotate` o `annotate` no devolvió ni un documento ni `None`; `ValueError` - el analizador no dio una categoría gramatical a cada palabra.
 
 === "Código"
 

@@ -89,7 +89,7 @@ echo "Llévalo al coche." | essyntax
 | :----- | :----- |
 | 0 | Éxito, también cuando la salida se cierra antes del final (`essyntax text.txt \| head`) |
 | 1 | Un archivo de entrada no existe, no se puede leer o no está en UTF-8, una línea no está en UTF-8 (se analiza con U+FFFD), una oración de CoNLL-U es errónea o una categoría es desconocida (la oración se escribe tal cual); las demás oraciones y archivos se analizan |
-| 1 | El modelo no se puede leer, el archivo de salida no se puede crear o es un archivo de entrada o el archivo del modelo; no se analiza nada |
+| 1 | El modelo no se puede leer, el archivo de salida no se puede crear, la salida estándar está cerrada, o la salida va a un archivo de entrada o al archivo del modelo; no se analiza nada |
 | 1 | Un error de escritura; el análisis se detiene |
 | 2 | Opciones no válidas |
 
