@@ -126,9 +126,11 @@ def test_options_match_the_command(suffix):
 
 
 def pages_with(pattern: re.Pattern[str]):
-    pages = [page for page in ALL_PAGES if pattern.search(page.read_text(encoding="utf-8"))]
+    pages = [
+        page for page in ALL_PAGES + READMES if pattern.search(page.read_text(encoding="utf-8"))
+    ]
     assert pages, pattern.pattern
-    ids = [str(page.relative_to(DOCS)) for page in pages]
+    ids = [str(page.relative_to(ROOT)) for page in pages]
     return pytest.mark.parametrize("page", pages, ids=ids)
 
 
