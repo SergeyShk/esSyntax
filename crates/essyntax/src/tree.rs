@@ -9,17 +9,16 @@
 //! quadratically.
 
 /// Length of a sentence up to which the full matrix of scores is built and the tree of the maximum
-/// weight is searched. The longest training sentence has 152 words; in longer joined dev sentences
-/// heads beyond the window are almost always wrong
-pub(crate) const FULL: usize = 256;
+/// weight is searched. The longest sentence of UD train and dev has 152 words
+pub(crate) const FULL: usize = 160;
 /// How many cycles Chu - Liu - Edmonds contracts (no UD dev part needs more than 6)
 const CONTRACTIONS: usize = 16;
 /// How many root candidates are enumerated (no UD dev part has more than 2)
 const CANDIDATES: usize = 8;
 /// How many words on each side of the dependent are head candidates in sentences longer than `FULL`
-/// words. In UD train 0.04 % of heads are farther than 64 words; joined dev sentences are parsed more
-/// accurately with the window than without it
-pub(crate) const WINDOW: usize = 64;
+/// words. In UD train and dev 0.9 % of heads are farther; joined dev sentences are parsed more
+/// accurately with this window than with 64 words or without it
+pub(crate) const WINDOW: usize = 32;
 
 /// Score without NaN and infinities: otherwise the comparisons break the choice of the best head
 pub(crate) fn finite(value: f32) -> f32 {
@@ -444,7 +443,7 @@ mod tests {
 
     #[test]
     fn degenerate_sentence_is_bounded_and_stack_safe() {
-        // Pairs of neighbors want each other: more than a hundred 2-cycles, the threads of musl have a stack of
+        // Pairs of neighbors want each other: 80 2-cycles, the threads of musl have a stack of
         // 128 KiB
         let n = FULL + 1;
         let score = move |d: usize, h: usize| {
@@ -536,6 +535,9 @@ mod tests {
         assert!(is_tree(&tree));
         assert!((2..=WINDOW + 1).all(|d| tree[d] == 1));
         assert!((WINDOW + 2..n).all(|d| tree[d].abs_diff(d) == 1));
+        // In `FULL` words the last one still sees the first one
+        assert_eq!(heads(FULL + 1, &score).0[FULL], 1);
+        assert_eq!(heads(FULL + 2, &score).0[FULL + 1], FULL);
     }
 
     #[test]

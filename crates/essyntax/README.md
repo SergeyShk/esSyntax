@@ -9,9 +9,9 @@ Fast Spanish dependency parser written in Rust, the core of the
   (0 for the root) and its relation.
 - The model is a BiLSTM over the words, their lemmas, endings and tags; the heads come from a biaffine score and the tree of the
   maximum weight with one root (non-projective trees too), the relations from the pair "dependent - head". In degenerate
-  sentences (more than 16 cycles or 8 root candidates among the best heads) and in sentences longer than 256 words the
+  sentences (more than 16 cycles or 8 root candidates among the best heads) and in sentences longer than 160 words the
   tree is assembled faster: the extra roots and the nodes of cycles are attached to the best root; in long sentences the
-  head is looked for among 64 words on each side and the root, and the time grows linearly with the length.
+  head is looked for among 32 words on each side and the root, and the time grows linearly with the length.
 - The part of speech is one of the 17 UD parts of speech in capitals (an unknown one is parsed as `X`), the features are
   in the CoNLL-U notation, the lemma is given by `Word::with_lemma` (a word without it is parsed as one with a lemma
   unknown to the model). A `Relation` has the head, the relation, its number in `Parser::relations` and the
