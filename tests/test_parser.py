@@ -3,9 +3,11 @@ import os
 import pickle
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
+import time
 import weakref
 import zlib
 from pathlib import Path
@@ -258,6 +260,28 @@ def test_parse_errors(parser, args, error, message):
             ValueError,
             "'noun' of word 1 of sentence 1:",
         ),
+        (
+            [(WORDS, UPOS, FEATS), (WORDS[:2], ["DET", None], FEATS[:2])],
+            TypeError,
+            "upos: item 1 of sentence 1 must be a string, not NoneType",
+        ),
+        (
+            [(WORDS, UPOS, FEATS), (WORDS[:2], UPOS[:2], [None, 0.5])],
+            TypeError,
+            "feats: item 1 of sentence 1 must be a string, a mapping or None, not float",
+        ),
+        (
+            [(WORDS[:1], UPOS[:1], [{"Number": 1}])],
+            TypeError,
+            "the features of word 0 of sentence 0 and their values",
+        ),
+        (
+            [(WORDS[:2], UPOS[:2], FEATS[:2], ["el", 5])],
+            TypeError,
+            "lemmas: item 1 of sentence 0 must be a string or None, not int",
+        ),
+        ([("La", ["DET"], ["_"])], TypeError, "words of sentence 0: .* not a string"),
+        ([(5, ["DET"], ["_"])], TypeError, "words of sentence 0: .* not int"),
     ],
 )
 def test_parse_many_errors(parser, sentences, error, message):
@@ -417,7 +441,7 @@ def test_annotate_bad_columns(parser):
     with pytest.raises(ValueError, match="unknown part of speech 'noun' of word 1"):
         parser.annotate(document)
     document = FakeDocument([Sentence([0, 1, 2, 3])], upos=["DET", "_", "VERB", "DET"])
-    with pytest.raises(ValueError, match="have no parts of speech"):
+    with pytest.raises(ValueError, match="word 1 has no part of speech, while other words"):
         parser.annotate(document)
     document = FakeDocument([Sentence([0, 1, 2])], upos=["DET", "NOUN", "VERB"])
     with pytest.raises(ValueError, match="different lengths: form 4, lemma 4, upos 3, feats 4"):
@@ -607,6 +631,17 @@ def test_model_from_path(tmp_path, parser):
     assert parser.path is None
 
 
+def test_model_file_is_read_once(tmp_path):
+    # Parsers of one unchanged file share the model, and the last model is kept without parsers too
+    model = tmp_path / "model.bin"
+    shutil.copyfile(MODEL, model)
+    state = model.stat()
+    expected = Parser(model).parse(WORDS, UPOS, FEATS)
+    model.write_bytes(bytes(state.st_size))
+    os.utime(model, ns=(state.st_atime_ns, state.st_mtime_ns))
+    assert Parser(model).parse(WORDS, UPOS, FEATS) == expected
+
+
 def test_relative_model_path(tmp_path, monkeypatch):
     shutil.copyfile(MODEL, tmp_path / "model.bin")
     monkeypatch.chdir(tmp_path)
@@ -752,6 +787,8 @@ def test_pickle_and_copy(tmp_path, parser):
     shutil.copyfile(MODEL, model)
     custom = pickle.loads(pickle.dumps(Parser(model)))
     assert custom.path == model
+    # The path is saved as a string: Path of Python 3.13 is not read by earlier versions
+    assert custom.__reduce__() == (Parser, (str(model),))
 
 
 def test_threads(parser):
@@ -767,3 +804,72 @@ def test_threads(parser):
     for thread in threads:
         thread.join()
     assert len(results) == 400 and all(results)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no SIGINT to the own process")
+def test_parse_many_is_interrupted(parser):
+    # Ctrl+C stops parsing between the chunks of sentences, long before all of them are parsed
+    sentences = [(WORDS * 5, UPOS * 5, FEATS * 5)] * 20_000
+    timer = threading.Timer(0.5, os.kill, (os.getpid(), signal.SIGINT))
+    # A shell starts background processes with SIGINT ignored
+    previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        start = time.monotonic()
+        timer.start()
+        with pytest.raises(KeyboardInterrupt):
+            parser.parse_many(sentences)
+        assert time.monotonic() - start < 5
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
+FORK_AT_FIRST_USE = """
+import os, pathlib, sys, threading, time, types  # pathlib: its first import takes a lock
+import anyseg, esmorph, essyntax
+
+parser = essyntax.Parser()
+documents = [anyseg.Segmenter("es").segment("La niña lee.") for _ in range(51)]
+analyzer = esmorph.Analyzer()
+for document in documents:
+    assert analyzer.annotate(document) is document
+
+def parse():
+    feats = ["_", types.MappingProxyType({"A": "B"})]
+    parser.parse_many([(iter(["Gracias", "!"]), ["INTJ", "PUNCT"], feats)])
+
+def annotate():
+    parser.annotate(documents.pop())
+
+work = globals()[sys.argv[1]]
+sys.setswitchinterval(1e-6)
+thread = threading.Thread(target=work)
+thread.start()
+children = []
+while thread.is_alive() and len(children) < 50:
+    pid = os.fork()
+    if pid == 0:
+        work()
+        os._exit(0)
+    children.append(pid)
+failed = 0
+deadline = time.monotonic() + 10
+while children and time.monotonic() < deadline:
+    for child in children[:]:
+        pid, status = os.waitpid(child, os.WNOHANG)
+        if pid:
+            children.remove(child)
+            failed += status != 0
+    time.sleep(0.001)
+for pid in children:
+    os.kill(pid, 9)
+sys.exit(f"{len(children)} hang, {failed} failed" if children or failed else 0)
+"""
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="no fork")
+@pytest.mark.parametrize("work", ["parse", "annotate"])
+def test_fork_while_a_thread_works_for_the_first_time(work):
+    # What a process makes once is made anew only in a new process
+    command = [sys.executable, "-W", "ignore", "-c", FORK_AT_FIRST_USE, work]
+    for _ in range(5):
+        subprocess.run(command, check=True)

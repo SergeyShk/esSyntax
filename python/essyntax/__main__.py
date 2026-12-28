@@ -171,12 +171,10 @@ class Input:
 
     Description:
         The bytes are read in chunks and given as whole lines, and a line longer than a chunk in
-        parts at the bounds of characters; a read of a file gives as many bytes as asked, as the
-        file itself would, and a read of a pipe or a terminal what has come. Wrong
-        bytes of UTF-8 and NUL before the first line of UTF-8 with non-ASCII characters mean
-        another encoding of the file (Latin-1, UTF-16), after it a damaged line: its wrong bytes
-        are replaced with U+FFFD. Before every read that may wait for input waiting is called:
-        the result of what is parsed reaches the reader
+        parts at the bounds of characters. Wrong bytes of UTF-8 and NUL before the first line of
+        UTF-8 with non-ASCII characters mean another encoding of the file (Latin-1, UTF-16), after
+        it a damaged line: its wrong bytes are replaced with U+FFFD. Before every read that may wait
+        for input waiting is called: the result of what is parsed reaches the reader
 
     Arguments:
         raw (_Raw): A file open for reading in binary mode without a buffer
@@ -192,11 +190,6 @@ class Input:
         self._utf8 = False
         self._start = True
         self._end = False
-        # The last chunk read was shorter than asked: the next read may wait for input
-        self._short = False
-        self._file = _regular(raw)
-        # An error of the encoding that comes after the bytes read before it
-        self._failed: EncodingError | None = None
         # The first line whose wrong bytes are replaced with U+FFFD
         self.invalid: int | None = None
 
@@ -214,27 +207,10 @@ class Input:
             EncodingError: If the input is not in UTF-8
             OSError: If the file cannot be read
         """
-        while len(self._ready) < size and not self._end:
-            # A pipe or a terminal may wait for the rest of a line
-            if self._ready and (self._short or not self._file):
-                break
-            if self._failed is not None:
-                break
-            try:
-                self._fill()
-            except EncodingError as error:
-                if not self._ready:
-                    raise
-                self._failed = error
-        if not self._ready and self._failed is not None:
-            raise self._failed
+        while not self._ready and not self._end:
+            self._fill()
         ready, self._ready = self._ready[:size], self._ready[size:]
         return ready
-
-    @property
-    def ended(self) -> bool:
-        """The input has given all its bytes to read: no read waits any more"""
-        return self._end
 
     def _fill(self) -> None:
         self._waiting()
@@ -246,7 +222,6 @@ class Input:
         if self._start and data.startswith((b"\xff\xfe", b"\xfe\xff")):
             raise EncodingError(1)
         self._start = self._start and not data
-        self._short = len(data) < CHUNK
         if not data:
             self._end = True
             chunk, self._rest = self._rest, b""
@@ -260,7 +235,7 @@ class Input:
                     return
                 cut = _boundary(data)
             chunk, self._rest = data[:cut], data[cut:]
-        self._ready += self._check(chunk)
+        self._ready = self._check(chunk)
 
     def _check(self, chunk: bytes) -> bytes:
         if self._utf8 or b"\0" not in chunk:
@@ -331,65 +306,6 @@ class Input:
             yield number, line
         if rest:
             yield number + 1, rest
-
-
-def _pair(spaces: str) -> anyseg.Document:
-    """A document of two tokens with the spaces between them"""
-    return anyseg.Document.from_tokens(f"a{spaces}a", [0, len(spaces) + 1], [1, len(spaces) + 2])
-
-
-def _ends_paragraph(spaces: str) -> bool:
-    """The spaces after a token end its paragraph, as anySeg reads them"""
-    return len(_pair(spaces).paragraphs) > 1
-
-
-def _spaces_after(conllu: str, spaces: str) -> str:
-    """The CoNLL-U of a piece of a paragraph that goes on in the next piece: its last token gets
-    the spaces after it, which in the whole text are between it and the next token"""
-    if not spaces:
-        return conllu
-    # The spaces between two tokens of a sentence as anySeg writes them
-    misc = next(line for line in _pair(spaces).to_conllu().split("\n") if line[:2] == "1\t")
-    misc = misc.split("\t")[9]
-    if misc == "_":
-        return conllu
-    before, blank, sentence = conllu.rstrip("\n").rpartition("\n\n")
-    lines = sentence.split("\n")
-    word = lines[-1].split("\t", 1)[0]
-    # The spaces after a multiword token are on its range line
-    at = next(
-        (
-            index
-            for index, line in enumerate(lines)
-            if line[:1].isdigit() and line.split("\t", 1)[0].endswith(f"-{word}")
-        ),
-        len(lines) - 1,
-    )
-    fields = lines[at].split("\t")
-    fields[9] = misc
-    lines[at] = "\t".join(fields)
-    return before + blank + "\n".join(lines) + "\n\n"
-
-
-def _no_indent(conllu: str) -> str:
-    """The CoNLL-U of a piece that goes on with a paragraph: its first token has no indent"""
-    start = 0
-    while conllu.startswith("#", start):
-        start = conllu.index("\n", start) + 1
-    end = conllu.index("\n", start)
-    fields = conllu[start:end].split("\t")
-    misc = [item for item in fields[9].split("|") if not item.startswith("SpacesBefore=")]
-    fields[9] = "|".join(misc) or "_"
-    return conllu[:start] + "\t".join(fields) + conllu[end:]
-
-
-def _regular(raw: _Raw) -> bool:
-    """The input is a regular file or an object without a descriptor: its reads do not wait"""
-    try:
-        mode = os.fstat(raw.fileno()).st_mode  # type: ignore[attr-defined]
-    except (AttributeError, OSError, ValueError):
-        return True
-    return stat.S_ISREG(mode)
 
 
 def _boundary(data: bytes) -> int:
@@ -518,46 +434,25 @@ class Command:
         Description:
             A file starts the comment newdoc, a paragraph newpar; the numbers of the sentences go
             on over all the files, as in the commands anyseg and esmorph. A paragraph without
-            blank lines longer than 256 KiB comes in pieces: the spaces between two pieces are
-            written as in the whole text. A piece that does not end its paragraph before the end
-            of the input is such a piece; at the end of the input a piece waits for the next one
+            blank lines longer than 256 KiB comes in pieces, written as in the whole text
 
         Arguments:
             source (Input): The input
         """
         stream = self.segmenter.stream(source)
         newdoc = True
-        # A piece at the end of the input whose paragraph may go on: its CoNLL-U, the spaces after
-        # its last token and the probabilities of its words
-        held: tuple[str, str, list[tuple[float, float]] | None] | None = None
         for segmented in stream:
             if not segmented.sentences:
                 continue
             # esMorph returns a new document when it splits a token into words
             document = self.analyzer.annotate(segmented)
             probs = self.parser.annotate(document, probs=self.probs)
-            conllu = document.to_conllu().removeprefix("# newdoc\n")
-            continued = stream.continued
-            if continued:
-                conllu = _no_indent(conllu.removeprefix("# newpar\n"))
-            conllu = SENT_ID.sub(self._sent_id, conllu)
+            conllu = document.to_conllu(continued=stream.continued, cut=stream.cut)
+            conllu = SENT_ID.sub(self._sent_id, conllu.removeprefix("# newdoc\n"))
             self._sentences += len(document.sentences)
             if newdoc:
                 conllu, newdoc = "# newdoc\n" + conllu, False
-            if held is not None:
-                piece, spaces, found = held
-                self._write(_spaces_after(piece, spaces) if continued else piece, found)
-            held = None
-            tail = document.text[document.tokens[-1].end :]
-            if _ends_paragraph(tail):
-                self._write(conllu, probs)
-            elif not source.ended:
-                # Only a piece cut by its length goes out before the end of its paragraph
-                self._write(_spaces_after(conllu, tail), probs)
-            else:
-                held = conllu, tail, probs
-        if held is not None:
-            self._write(held[0], held[2])
+            self._write(conllu, probs)
 
     def _write(self, conllu: str, probs: list[tuple[float, float]] | None) -> None:
         """CoNLL-U to the output, with the probabilities after the other values of MISC"""
@@ -609,7 +504,7 @@ class Command:
                 try:
                     anyseg.read_conllu(_join([block]))
                 except ValueError as found:
-                    _, earlier = _locate([block], found)
+                    earlier = _located(block, found)
                     error = earlier if earlier.line < error.line else error
                 self._skip(block, error, failed)
                 continue
@@ -633,7 +528,7 @@ class Command:
                 except ValueError as error:
                     self._run(good, failed)
                     good = []
-                    self._skip(block, _locate([block], error)[1], failed)
+                    self._skip(block, _located(block, error), failed)
                 else:
                     good.append(block)
             self._run(good, failed)
@@ -688,22 +583,16 @@ def _unparsed(line: str) -> str:
     return "\t".join(fields)
 
 
-def _locate(blocks: list[Block], error: ValueError) -> tuple[int, InputError]:
-    """An error of reading CoNLL-U by anySeg: the number of the sentence and the error with the
-    number of its line in the file"""
+def _located(block: Block, error: ValueError) -> InputError:
+    """An error of reading the CoNLL-U of a sentence by anySeg with the number of its line in the
+    file"""
     match = CONLLU_ERROR.fullmatch(str(error))
-    line = int(match[1]) if match else 1
-    index, first = 0, 1
-    while index + 1 < len(blocks) and first + len(blocks[index].lines) < line:
-        first += len(blocks[index].lines) + 1
-        index += 1
-    message = match[2] if match else str(error)
+    if match is None:
+        return InputError(block.start, str(error))
     # anySeg puts an error of a whole sentence on the blank line after it: the number is its first
     # line
-    offset = line - first
-    if offset >= len(blocks[index].lines):
-        offset = 0
-    return index, InputError(blocks[index].start + offset, message)
+    offset = int(match[1]) - 1
+    return InputError(block.start + (offset if offset < len(block.lines) else 0), match[2])
 
 
 def run(args: Sequence[str], stdin: _Raw | None, stdout: BinaryIO | None, stderr: TextIO) -> int:
@@ -910,14 +799,13 @@ def _write_error(error: WriteError, stdout: BinaryIO | None, report: Callable[[s
     )
     if not closed:
         report(f"write error: {error.error}")
-        return 1
-    # The rest of the buffer goes nowhere, not to the closed pipe at the exit of Python
+    # The rest of the buffer goes nowhere, not to the same error at the exit of Python
     if stdout is not None:
         with contextlib.suppress(OSError, ValueError, AttributeError):
             null = os.open(os.devnull, os.O_WRONLY)
             os.dup2(null, stdout.fileno())
             os.close(null)
-    return 0
+    return 0 if closed else 1
 
 
 def main() -> NoReturn:

@@ -228,6 +228,17 @@ def test_long_line(parser):
     assert out == parser.parse_text(text).to_conllu()
 
 
+@pytest.mark.parametrize("char", ["\u00e9", "\u2019", "\U0001f600"])
+def test_long_line_cut_inside_character(char):
+    # A long line is cut at the bounds of characters of two, three and four bytes
+    size = len(char.encode())
+    for shift in range(size):
+        data = (char + "a" * shift + char * (2 * command.CHUNK // size)).encode()
+        source = command.Input(io.BytesIO(data), lambda: None)
+        assert b"".join(iter(source.read, b"")) == data
+        assert source.invalid is None
+
+
 def test_non_blocking_input():
     # "No data yet" is an error of reading, not the end of the input
     stdout, stderr = io.BytesIO(), io.StringIO()
@@ -411,6 +422,22 @@ def test_conllu_line_ends_and_pieces(parser):
     assert (code, err) == (1, "essyntax: -: line 1: expected 10 tab-separated columns, got 1\n")
 
 
+def test_read_error():
+    # What was read before an error of reading is parsed
+    class Failing(Chunks):
+        def read(self, size):
+            if not self.data:
+                raise OSError(errno.EIO, os.strerror(errno.EIO))
+            return super().read(size)
+
+    paragraph = b"El gato duerme.\n\n"
+    data = (paragraph * command.CHUNK)[: 2 * command.CHUNK]
+    stdout, stderr = io.BytesIO(), io.StringIO()
+    assert command.run([], Failing(data, command.CHUNK), stdout, stderr) == 1
+    assert stderr.getvalue() == f"essyntax: -: {os.strerror(errno.EIO)}\n"
+    assert len(sentence_ids(stdout.getvalue().decode())) == len(data) // len(paragraph)
+
+
 def test_crlf_split_between_reads():
     # A chunk of reading ends between CR and LF: there is no blank line in the middle of a sentence
     pieces: list[bytes] = []
@@ -473,6 +500,14 @@ def test_encoding(tmp_path):
         "essyntax: -: line 7: not UTF-8, the wrong bytes are replaced with U+FFFD\n",
     )
     assert "Ni�o" in out
+    # A line with wrong bytes in a later chunk of a file with UTF-8 at the start
+    text = ("La niña lee.\n\n" + "El gato duerme.\n\n" * 4500).encode()
+    code, out, err = call(data=text + b"\xff\n\nEl gato duerme.\n")
+    assert (code, len(sentence_ids(out))) == (1, 4503)
+    assert err == "essyntax: -: line 9003: not UTF-8, the wrong bytes are replaced with U+FFFD\n"
+    # A BOM at the start of the input is not a part of its first line
+    parsed = call("-i", "conllu", data=TAGGED.encode())[1]
+    assert call("-i", "conllu", data=("\ufeff" + TAGGED).encode()) == (0, parsed, "")
     # A BOM inside joined input is an error of its sentence, also after a wrong one
     assert call("-i", "conllu", data=(TAGGED + "\ufeff" + TAGGED).encode())[0::2] == (
         1,
@@ -549,6 +584,7 @@ def test_output_file(tmp_path):
                 [sys.executable, "-m", "essyntax", str(path)],
                 stdout=stdout,
                 stderr=subprocess.PIPE,
+                timeout=60,
                 check=False,
             )
         assert result.returncode == 1
@@ -706,6 +742,28 @@ def test_write_errors():
         stderr.getvalue()
         == "essyntax: -: line 3: not UTF-8, the wrong bytes are replaced with U+FFFD\n"
     )
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no limit on the size of a file")
+def test_write_error_at_exit(tmp_path):
+    # What is left in the buffer after an error of writing is not written again when Python exits
+    import resource
+
+    def limit():
+        resource.setrlimit(resource.RLIMIT_FSIZE, (100, 100))
+
+    with (tmp_path / "out.conllu").open("wb") as stdout:
+        result = subprocess.run(
+            # -B: with the limit Python could write a part of a .pyc file
+            [sys.executable, "-B", "-m", "essyntax"],
+            input=TEXT.encode(),
+            stdout=stdout,
+            stderr=subprocess.PIPE,
+            preexec_fn=limit,
+            check=False,
+        )
+    message = f"essyntax: write error: [Errno {errno.EFBIG}] {os.strerror(errno.EFBIG)}\n"
+    assert (result.returncode, result.stderr.decode()) == (1, message)
 
 
 def test_closed_pipe(tmp_path):
