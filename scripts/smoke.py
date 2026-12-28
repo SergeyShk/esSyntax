@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import unicodedata
 from pathlib import Path
 
 import anyseg
@@ -35,19 +36,25 @@ if sysconfig.get_config_var("Py_GIL_DISABLED"):
 # only the one pinned in uv.lock
 check = Path(__file__).parents[1] / "data" / "check.conllu"
 (document,) = anyseg.read_conllu(check.read_text(encoding="utf-8"))
-upos, feats, lemmas = document.column("upos"), document.column("feats"), document.column("lemma")
+names = ("upos", "feats", "lemma")
+trained = [document.column(name) for name in names]
 tagged = esmorph.Analyzer().annotate(document)
-total = len(upos)
-upos_diff = sum(a != b for a, b in zip(upos, tagged.column("upos"), strict=True))
-feats_diff = sum(a != b for a, b in zip(feats, tagged.column("feats"), strict=True))
-lemmas_diff = sum(a != b for a, b in zip(lemmas, tagged.column("lemma"), strict=True))
-assert total > 4000 and max(upos_diff, feats_diff, lemmas_diff) <= total * 0.005, (
-    esmorph.__version__,
-    total,
-    upos_diff,
-    feats_diff,
-    lemmas_diff,
-)
+
+
+def key(value: str | None) -> str:
+    """A value as the model reads it: the case and the Unicode form of a lemma do not matter"""
+    return unicodedata.normalize("NFC", value or "_").lower()
+
+
+for name, before in zip(names, trained, strict=True):
+    after = tagged.column(name)
+    differ = sum(key(a) != key(b) for a, b in zip(before, after, strict=True))
+    assert len(before) > 4000 and differ <= len(before) * 0.005, (
+        esmorph.__version__,
+        name,
+        len(before),
+        differ,
+    )
 
 
 def case(value: str | None) -> str | None:
@@ -60,7 +67,7 @@ def case(value: str | None) -> str | None:
 # the words, is caught on its own
 pronouns = [
     (before, after)
-    for word, before, after in zip(upos, feats, tagged.column("feats"), strict=True)
+    for word, before, after in zip(trained[0], trained[1], tagged.column("feats"), strict=True)
     if word == "PRON" and case(before)
 ]
 case_diff = sum(case(before) != case(after) for before, after in pronouns)

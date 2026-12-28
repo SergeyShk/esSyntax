@@ -53,7 +53,7 @@ format: deps ## Format the code
 
 mypy: deps ## Check the types with mypy and the stubs of the Rust module with stubtest
 	uv run mypy
-	uv run python -m mypy.stubtest $(PACKAGE)._$(PACKAGE)
+	uv run python -m mypy.stubtest $(PACKAGE)
 
 rust-lint: uv ## Check the Rust code with rustfmt and clippy
 ifeq ($(MODE), ci)

@@ -38,7 +38,7 @@ CI runs the same on Python 3.11-3.15 and the free-threaded 3.14t and 3.15t (Linu
 
 - **One topic per pull request.** Unrelated changes go separately.
 - **Tests.** New code is covered by tests: Rust code by the tests in `crates/`, the Python API by the tests in `tests/`, Python coverage stays at 90% or higher.
-- **Documentation.** The documentation is bilingual - the English page `docs/*.md` and the Spanish page `docs/*.es.md` next to it, and `tests/test_docs.py` checks that their sections, anchors and links match. Examples in docstrings and the documentation show the actual output.
+- **Documentation.** The documentation is bilingual - the English page `docs/*.md` and the Spanish page `docs/*.es.md` next to it, and `tests/test_docs.py` checks that their sections, anchors and links match, that the signatures and tables match the code, and that the examples of the pages and of README give the shown output.
 - **Compatibility.** Changes to the Python API, the parses or the model format come with an explanation in the pull request description: it goes into the release notes.
 - **Style.** Python code is formatted with ruff and its types are checked with mypy; Rust code is formatted with rustfmt and passes clippy without warnings (`make format`, `make lint`). Docstrings are in English in the project format (`Description`, `Arguments`, `Returns`, `Raises`, `Example`). Comments do not repeat what the code says.
 - **Commits.** Messages in English, imperative mood: "Add ...", "Fix ...", "Remove ...".
@@ -50,7 +50,7 @@ The pull request description answers two questions: what was done and why. If it
 - `crates/essyntax/` - the parser core in Rust; published on crates.io.
 - `crates/essyntax-py/` - the Python module `essyntax._essyntax` built with PyO3, not published separately.
 - `python/essyntax/` - the Python package over the module and the `essyntax` command.
-- `tests/` - tests of the Python package; `tests/test_docs.py` keeps the two documentation languages in sync.
+- `tests/` - tests of the Python package; `tests/test_docs.py` checks the pages of the documentation.
 - `docs/` - MkDocs (Material) documentation, `mkdocs.yml` - navigation and its Spanish translation.
 - `scripts/` - `export_ud.py` downloads the UD treebanks and `train.py` trains the model, `compare.py` compares the parser with its analogues, `figures.py` draws the figures of the documentation from the model of the package (`docs/img`), `smoke.py` checks the installed package before publishing and `dev_deps.py` downloads the dev versions of its dependencies from TestPyPI for it, `notices.py` writes the licenses of the crates of the module. The versions of the packages of a script with dependencies are pinned next to it, in `*.py.lock`.
 - `.github/workflows/` - CI (`ci.yml`), publishing (`publish.yml`), documentation (`docs.yml`: the site is published on a release tag).
