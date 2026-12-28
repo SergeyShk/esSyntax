@@ -87,13 +87,13 @@ LAS desde el texto en bruto en las partes de prueba de los treebanks de UD 2.19 
 
 | Sistema | AnCora | GSD | PUD | COSER | Palabras/s |
 | :------ | -----: | --: | --: | ----: | ---------: |
-| esSyntax | 89.46 | 81.57 | 82.35 | 65.70 | 30 853 |
-| spaCy es_core_news_sm | 79.77 | 70.48 | 72.82 | 59.24 | 34 754 |
-| spaCy es_dep_news_trf | 85.01 | 74.45 | 75.85 | 62.73 | 1335 |
+| esSyntax | 89.46 | 81.57 | 82.35 | 65.70 | 30 885 |
+| spaCy es_core_news_sm | 79.77 | 70.48 | 72.82 | 59.24 | 35 269 |
+| spaCy es_dep_news_trf | 85.01 | 74.45 | 75.85 | 62.73 | 1344 |
 | Stanza | 89.31 | 84.85 | 83.98 | 65.67 | 1114 |
-| Stanza ancora | **90.90** | 80.20 | 81.41 | **66.76** | 1173 |
-| Stanza accurate | 90.75 | **86.94** | **85.16** | 66.56 | 441 |
-| UDPipe 1 | 78.73 | 68.48 | 72.19 | 58.24 | 6035 |
+| Stanza ancora | **90.90** | 80.20 | 81.41 | **66.76** | 1113 |
+| Stanza accurate | 90.75 | **86.94** | **85.16** | 66.56 | 429 |
+| UDPipe 1 | 78.73 | 68.48 | 72.19 | 58.24 | 6054 |
 
 El modelo de esSyntax está entrenado con AnCora y GSD y analiza con las convenciones de AnCora; Stanza y Stanza accurate, con AnCora y GSD, cuyas convenciones comparte PUD, y los demás modelos, con AnCora. Velocidad: un hilo, las palabras de referencia de la parte de prueba de AnCora, junto con el etiquetado (en esSyntax, el de esMorph); los demás sistemas, las métricas y las condiciones de la medición están en la página de [comparación](https://sergeyshk.github.io/esSyntax/es/performance/).
 
@@ -148,7 +148,7 @@ El código se distribuye bajo la licencia [MIT](https://github.com/SergeyShk/esS
 
 ## Cita
 
-Si usa **esSyntax** en investigación o en programas, cítelo con la siguiente entrada de BibTeX: así ayuda al desarrollo y al mantenimiento del proyecto. Los mismos metadatos están en [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub los muestra en «Cite this repository». El Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) en Zenodo apunta a todas las versiones de la biblioteca; el DOI de una versión está en la página de su publicación.
+Si usa **esSyntax** en investigación o en programas, cítelo con la siguiente entrada de BibTeX: así ayuda al desarrollo y al mantenimiento del proyecto. Los mismos metadatos están en [CITATION.cff](https://github.com/SergeyShk/esSyntax/blob/master/CITATION.cff) - GitHub los muestra en «Cite this repository». El Concept DOI [10.5281/zenodo.24456955](https://doi.org/10.5281/zenodo.24456955) en Zenodo apunta a todas las versiones de la biblioteca; el DOI de una versión está en su página de Zenodo.
 
 ```bibtex
 @software{esSyntax,

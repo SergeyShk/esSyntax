@@ -1,6 +1,6 @@
 # Modelo
 
-El modelo del paquete va dentro del módulo de extensión: no hace falta ningún archivo de pesos, y `Parser()` lo carga en unos 6 ms. La calidad y la velocidad frente a otros analizadores están en la página de [comparación](performance.md).
+El modelo del paquete va dentro del módulo de extensión: no hace falta ningún archivo de pesos, y `Parser()` lo carga en unos 6 ms. La calidad y la velocidad frente a otros analizadores están en la página de [comparación](comparison.md).
 
 ## Arquitectura { #architecture }
 
